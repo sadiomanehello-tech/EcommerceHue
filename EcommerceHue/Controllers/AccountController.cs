@@ -155,12 +155,13 @@ public class AccountController(
 
         // =====================================================================
         // HÀNG RÀO BẢO MẬT (Security Interceptor):
-        // Chặn đăng nhập bằng mật khẩu đối với tài khoản Admin tối cao.
+        // Chặn đăng nhập bằng mật khẩu đối với tài khoản Admin tối cao Google.
         // Cưỡng chế chỉ đăng nhập độc quyền qua Google Login.
+        // Riêng tài khoản Admin Demo kiểm thử (admin.demo@ecommercehue.vn) vẫn được phép đăng nhập mật khẩu.
         // =====================================================================
         if (!string.IsNullOrEmpty(rawInput) && (normalizedInput == "sadiomanehello@gmail.com" || normalizedInput == "admin"))
         {
-            ModelState.AddModelError(string.Empty, "Tài khoản Quản trị viên (Admin) đã được kích hoạt chế độ bảo mật tối cao: Không chấp nhận đăng nhập bằng mật khẩu thường. Vui lòng nhấn nút 'Đăng nhập bằng Google' ở phía dưới!");
+            ModelState.AddModelError(string.Empty, "Tài khoản Quản trị viên (Admin) Google đã được kích hoạt chế độ bảo mật tối cao: Không chấp nhận đăng nhập bằng mật khẩu thường. Vui lòng nhấn nút 'Đăng nhập bằng Google' ở phía dưới!");
             return View(model);
         }
 
@@ -200,9 +201,16 @@ public class AccountController(
             "Khách hàng đăng nhập thành công: {Email} (Username: {Username}, Id: {CustomerId})",
             customer.Email, customer.Username, customer.Id);
 
-        // Chuyển hướng về ReturnUrl (nếu có) hoặc trang chủ
+        // Chuyển hướng về ReturnUrl (nếu có)
         if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             return Redirect(model.ReturnUrl);
+
+        // Nếu là tài khoản Admin (bao gồm Admin Demo), ưu tiên chuyển hướng thẳng vào trang Quản trị Đơn hàng
+        var lowerAdminEmail = (customer.Email ?? string.Empty).ToLowerInvariant();
+        if (lowerAdminEmail.Contains("admin") || (customer.Username ?? string.Empty).ToLowerInvariant().Contains("admin"))
+        {
+            return Redirect("/Admin/Orders");
+        }
 
         return RedirectToAction("Index", "Home");
     }

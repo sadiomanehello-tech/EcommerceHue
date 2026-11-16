@@ -344,6 +344,65 @@ public static class SeedData
             await context.Posts.AddRangeAsync(posts);
             await context.SaveChangesAsync();
         }
+
+        // 7. Khởi tạo tài khoản Quản trị viên kiểm thử (Admin Demo) nếu chưa có
+        await EnsureAdminDemoAccountAsync(context, backupService);
+    }
+
+    /// <summary>
+    /// Đảm bảo hệ thống luôn có sẵn tài khoản Quản trị viên kiểm thử (Admin Demo)
+    /// Email: admin.demo@ecommercehue.vn | Mật khẩu: Hue@2026 (BCrypt hash)
+    /// Có đầy đủ quyền truy cập Quản trị (/Admin/Orders, /Admin/Products, /Admin/Coupons) và App Shipper (/Shipper).
+    /// </summary>
+    private static async Task EnsureAdminDemoAccountAsync(EcommerceContext context, DatabaseBackupService? backupService)
+    {
+        const string adminEmail = "admin.demo@ecommercehue.vn";
+        const string adminUsername = "admin.demo";
+        const string adminPhone = "0901234567";
+
+        var existingAdmin = await context.Customers.FirstOrDefaultAsync(c => c.Email == adminEmail || c.Username == adminUsername);
+        if (existingAdmin == null)
+        {
+            var adminCustomer = new Customer
+            {
+                Username = adminUsername,
+                FullName = "Giảng viên Kiểm thử (Admin Demo)",
+                Email = adminEmail,
+                PhoneNumber = adminPhone,
+                Address = "Ban Quản Trị Đặc Sản Huế, 25 Lê Lợi, TP. Huế",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Hue@2026"),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await context.Customers.AddAsync(adminCustomer);
+            await context.SaveChangesAsync();
+            Console.WriteLine("=== [SEED DATA] Đã tạo thành công tài khoản Quản trị viên kiểm thử: admin.demo@ecommercehue.vn ===");
+
+            if (backupService != null)
+            {
+                try
+                {
+                    await backupService.UploadDatabaseAsync();
+                    Console.WriteLine("=== [SEED DATA] Đã sao lưu tài khoản Admin Demo lên Supabase Storage thành công! ===");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("=== [SEED DATA BACKUP ERROR]: " + ex.Message);
+                }
+            }
+        }
+        else
+        {
+            // Đảm bảo mật khẩu luôn khớp với Hue@2026 trong trường hợp bị đổi
+            if (!BCrypt.Net.BCrypt.Verify("Hue@2026", existingAdmin.PasswordHash))
+            {
+                existingAdmin.PasswordHash = BCrypt.Net.BCrypt.HashPassword("Hue@2026");
+                existingAdmin.FullName = "Giảng viên Kiểm thử (Admin Demo)";
+                existingAdmin.PhoneNumber = adminPhone;
+                await context.SaveChangesAsync();
+                Console.WriteLine("=== [SEED DATA] Đã cập nhật mật khẩu chuẩn Hue@2026 cho Admin Demo! ===");
+            }
+        }
     }
 
     /// <summary>
