@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using EcommerceHue.Data;
+using EcommerceHue.Helpers;
 using EcommerceHue.Models;
 using EcommerceHue.Models.ViewModels;
 using EcommerceHue.Services;
@@ -75,24 +76,106 @@ public class HomeController(
             .Include(p => p.Category)
             .Where(p => p.IsAvailable);
 
-        // Lọc theo từ khóa tìm kiếm (nếu có)
-        if (!string.IsNullOrWhiteSpace(searchString))
-        {
-            var search = searchString.Trim();
-            query = query.Where(p => p.Name.Contains(search) 
-                                  || (p.Description != null && p.Description.Contains(search)));
-        }
-
-        // Lọc theo ID danh mục (nếu có)
+        // Lọc theo ID danh mục nếu người dùng chọn trên Sidebar
         if (categoryId.HasValue && categoryId.Value > 0)
         {
             query = query.Where(p => p.CategoryId == categoryId.Value);
         }
 
-        var products = await query
-            .OrderBy(p => p.Category!.DisplayOrder)
-            .ThenBy(p => p.Name)
-            .ToListAsync();
+        // Tải toàn bộ sản phẩm thỏa mãn điều kiện danh mục lên bộ nhớ (In-memory)
+        // để áp dụng thuật toán Smart Search tiếng Việt chuẩn hóa không dấu (vượt qua giới hạn SQLite Unicode)
+        var allCandidateProducts = await query.ToListAsync();
+
+        List<Product> products;
+
+        if (!string.IsNullOrWhiteSpace(searchString))
+        {
+            var cleanQuery = searchString.Trim();
+            var normalizedQuery = SearchHelper.NormalizeSearchText(cleanQuery);
+            var queryTokens = SearchHelper.TokenizeSearchText(cleanQuery);
+
+            if (queryTokens.Length > 0)
+            {
+                // Lọc sản phẩm: chuỗi gộp (Tên + Danh mục + Mô tả) chuẩn hóa phải chứa TẤT CẢ các từ khóa người dùng nhập
+                // Đồng thời tính điểm xếp hạng theo độ ưu tiên:
+                // 1. Khớp chính xác cụm từ trong Tên sản phẩm (Score: 100)
+                // 2. Chứa tất cả từ khóa trong Tên sản phẩm (Score: 50)
+                // 3. Khớp cụm từ trong Tên danh mục (Score: 30)
+                // 4. Khớp các từ đơn trong Tên danh mục/Mô tả (Score: 10)
+                var matchedProductsWithScore = allCandidateProducts
+                    .Select(p =>
+                    {
+                        var normName = SearchHelper.NormalizeSearchText(p.Name);
+                        var normCat = SearchHelper.NormalizeSearchText(p.Category?.Name);
+                        var normDesc = SearchHelper.NormalizeSearchText(p.Description);
+                        var combined = $"{normName} {normCat} {normDesc}";
+
+                        // Kiểm tra chứa TẤT CẢ tokens
+                        bool isMatchAllTokens = queryTokens.All(token => combined.Contains(token));
+                        if (!isMatchAllTokens)
+                        {
+                            return new { Product = p, IsMatch = false, Score = 0 };
+                        }
+
+                        int score = 0;
+
+                        // Ưu tiên 1: Khớp chính xác cụm từ hoàn chỉnh trong Tên sản phẩm
+                        if (!string.IsNullOrEmpty(normalizedQuery) && normName.Contains(normalizedQuery))
+                        {
+                            score += 100;
+                            if (normName.StartsWith(normalizedQuery))
+                            {
+                                score += 20; // Thưởng điểm nếu bắt đầu bằng cụm từ tìm kiếm
+                            }
+                        }
+                        // Ưu tiên 2: Tất cả tokens đều xuất hiện trong Tên sản phẩm
+                        else if (queryTokens.All(token => normName.Contains(token)))
+                        {
+                            score += 50;
+                        }
+
+                        // Ưu tiên 3: Khớp trong Danh mục
+                        if (!string.IsNullOrEmpty(normalizedQuery) && normCat.Contains(normalizedQuery))
+                        {
+                            score += 30;
+                        }
+                        else if (queryTokens.All(token => normCat.Contains(token)))
+                        {
+                            score += 20;
+                        }
+
+                        // Ưu tiên 4: Khớp trong Mô tả
+                        if (!string.IsNullOrEmpty(normalizedQuery) && normDesc.Contains(normalizedQuery))
+                        {
+                            score += 10;
+                        }
+
+                        return new { Product = p, IsMatch = true, Score = score };
+                    })
+                    .Where(x => x.IsMatch)
+                    .OrderByDescending(x => x.Score)
+                    .ThenBy(x => x.Product.Category?.DisplayOrder ?? 99)
+                    .ThenBy(x => x.Product.Name)
+                    .Select(x => x.Product)
+                    .ToList();
+
+                products = matchedProductsWithScore;
+            }
+            else
+            {
+                products = allCandidateProducts
+                    .OrderBy(p => p.Category?.DisplayOrder ?? 99)
+                    .ThenBy(p => p.Name)
+                    .ToList();
+            }
+        }
+        else
+        {
+            products = allCandidateProducts
+                .OrderBy(p => p.Category?.DisplayOrder ?? 99)
+                .ThenBy(p => p.Name)
+                .ToList();
+        }
 
         // 4. Thiết lập giá gốc khuyến mãi mẫu (OriginalPrice) cho một số sản phẩm
         // để kích hoạt hiển thị gạch ngang giá gốc kèm giá mới màu đỏ
