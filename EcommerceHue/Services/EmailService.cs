@@ -35,10 +35,15 @@ namespace EcommerceHue.Services
         private readonly HttpClient _httpClient;
         private readonly string _apiKey;
         private readonly ILogger<EmailService> _logger;
+        private readonly TelegramService? _telegramService;
 
-        public EmailService(IConfiguration configuration, ILogger<EmailService> logger)
+        public EmailService(
+            IConfiguration configuration,
+            ILogger<EmailService> logger,
+            TelegramService? telegramService = null)
         {
             _logger = logger;
+            _telegramService = telegramService;
             _httpClient = new HttpClient();
             
             // Đọc cấu hình mã bảo mật an toàn từ biến môi trường của Render
@@ -60,13 +65,15 @@ namespace EcommerceHue.Services
 
             try
             {
-                // Đảm bảo nút tra cứu Telegram Bot luôn hiện diện trong email xác nhận đơn hàng
+                // Đảm bảo nút tra cứu Telegram Bot luôn hiện diện trong email xác nhận đơn hàng với link động
                 var finalHtmlContent = htmlContent;
-                if (!string.IsNullOrWhiteSpace(finalHtmlContent) && !finalHtmlContent.Contains("https://t.me/ecommercehue_bot"))
+                var telegramLink = _telegramService?.GetBotLink() ?? "https://t.me/ecommercehue_bot";
+
+                if (!string.IsNullOrWhiteSpace(finalHtmlContent) && !finalHtmlContent.Contains("t.me/"))
                 {
-                    var telegramButtonHtml = """
+                    var telegramButtonHtml = $"""
                         <div style="text-align: center; margin: 25px 0;">
-                            <a href="https://t.me/ecommercehue_bot" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 26px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
+                            <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 26px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
                                 ✈️ Tra cứu hành trình đơn hàng trên Telegram
                             </a>
                             <div style="font-size: 12px; color: #666; margin-top: 6px;">

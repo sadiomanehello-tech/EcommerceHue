@@ -16,6 +16,10 @@ public class TelegramService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<TelegramService> _logger;
 
+    // Cache tĩnh lưu trữ username của Telegram Bot sau lần đầu fetch từ Telegram API getMe
+    private static string? s_cachedBotUsername;
+    private static readonly SemaphoreSlim s_botUsernameLock = new(1, 1);
+
     public TelegramService(
         IConfiguration configuration,
         IHttpClientFactory httpClientFactory,
@@ -47,18 +51,113 @@ public class TelegramService
     }
 
     /// <summary>
-    /// Lấy Username hoặc liên kết trực tiếp tới Bot Telegram chính thức của cửa hàng.
-    /// Có thể cấu hình qua 'Telegram:BotUsername' hoặc 'Telegram__BotUsername', mặc định là 'ecommercehue_bot'.
+    /// Lấy Username của Bot Telegram chính thức của cửa hàng.
+    /// Thứ tự ưu tiên:
+    /// 1. Biến môi trường Telegram__BotUsername hoặc cấu hình Telegram:BotUsername
+    /// 2. Username thật fetch tự động qua API getMe (đã được lưu cache trong bộ nhớ)
+    /// 3. Chuỗi dự phòng an toàn ("ecommercehue_bot")
     /// </summary>
     public string GetBotUsername()
     {
-        var username = (_configuration["Telegram:BotUsername"]
-                     ?? _configuration["Telegram__BotUsername"]
-                     ?? Environment.GetEnvironmentVariable("Telegram__BotUsername")
-                     ?? Environment.GetEnvironmentVariable("Telegram:BotUsername")
-                     ?? "ecommercehue_bot").Trim().TrimStart('@');
+        // 1. Kiểm tra cấu hình tường minh trước
+        var envUsername = (_configuration["Telegram:BotUsername"]
+                        ?? _configuration["Telegram__BotUsername"]
+                        ?? Environment.GetEnvironmentVariable("Telegram__BotUsername")
+                        ?? Environment.GetEnvironmentVariable("Telegram:BotUsername")
+                        ?? "").Trim().TrimStart('@');
 
-        return string.IsNullOrWhiteSpace(username) ? "ecommercehue_bot" : username;
+        if (!string.IsNullOrWhiteSpace(envUsername))
+        {
+            return envUsername;
+        }
+
+        // 2. Kiểm tra cache từ API getMe
+        if (!string.IsNullOrWhiteSpace(s_cachedBotUsername))
+        {
+            return s_cachedBotUsername;
+        }
+
+        // 3. Nếu chưa có cache, thử fetch đồng bộ an toàn (hoặc fallback)
+        try
+        {
+            var task = FetchBotUsernameFromApiAsync();
+            if (task.Wait(TimeSpan.FromSeconds(3)) && !string.IsNullOrWhiteSpace(task.Result))
+            {
+                return task.Result;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Telegram] Không thể fetch username qua API getMe đồng bộ: {Message}", ex.Message);
+        }
+
+        return !string.IsNullOrWhiteSpace(s_cachedBotUsername) ? s_cachedBotUsername : "ecommercehue_bot";
+    }
+
+    /// <summary>
+    /// Tự động gọi API https://api.telegram.org/bot{botToken}/getMe để lấy chính xác username của Bot từ Telegram.
+    /// Kết quả được lưu vào static cache trong bộ nhớ để không phải gọi lại.
+    /// </summary>
+    public async Task<string> FetchBotUsernameFromApiAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(s_cachedBotUsername))
+        {
+            return s_cachedBotUsername;
+        }
+
+        var (botToken, _) = GetCredentials();
+        if (string.IsNullOrWhiteSpace(botToken))
+        {
+            return "ecommercehue_bot";
+        }
+
+        await s_botUsernameLock.WaitAsync();
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(s_cachedBotUsername))
+            {
+                return s_cachedBotUsername;
+            }
+
+            var httpClient = _httpClientFactory.CreateClient("TelegramBotClient");
+            httpClient.Timeout = TimeSpan.FromSeconds(5);
+
+            var endpoint = $"https://api.telegram.org/bot{botToken}/getMe";
+            var response = await httpClient.GetAsync(endpoint);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(content);
+                if (doc.RootElement.TryGetProperty("ok", out var okProp) && okProp.GetBoolean() &&
+                    doc.RootElement.TryGetProperty("result", out var resultProp) &&
+                    resultProp.TryGetProperty("username", out var userProp))
+                {
+                    var fetchedUsername = userProp.GetString()?.Trim().TrimStart('@');
+                    if (!string.IsNullOrWhiteSpace(fetchedUsername))
+                    {
+                        s_cachedBotUsername = fetchedUsername;
+                        _logger.LogInformation("[Telegram] Đã tự động nhận diện Bot Username chính thức từ Telegram API: @{Username}", fetchedUsername);
+                        Console.WriteLine($"[Telegram] ✅ Tự động nhận diện Bot Username từ getMe: @{fetchedUsername}");
+                        return fetchedUsername;
+                    }
+                }
+            }
+            else
+            {
+                _logger.LogWarning("[Telegram] Gọi API getMe thất bại (HTTP {Status})", response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Telegram] Lỗi khi gọi getMe từ Telegram API: {Message}", ex.Message);
+        }
+        finally
+        {
+            s_botUsernameLock.Release();
+        }
+
+        return !string.IsNullOrWhiteSpace(s_cachedBotUsername) ? s_cachedBotUsername : "ecommercehue_bot";
     }
 
     /// <summary>

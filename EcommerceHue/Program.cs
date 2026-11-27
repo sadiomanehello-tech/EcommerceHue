@@ -76,7 +76,7 @@ builder.Services.AddScoped<TelegramService>();
 builder.Services.AddScoped<AiAssistantService>();
 
 // --- Đăng ký Dịch vụ gửi Email (MailKit / Gmail SMTP) ---
-builder.Services.AddSingleton<EcommerceHue.Services.IEmailService, EcommerceHue.Services.EmailService>();
+builder.Services.AddScoped<EcommerceHue.Services.IEmailService, EcommerceHue.Services.EmailService>();
 
 // --- Đăng ký PayOS SDK (Open Banking) ---
 builder.Services.AddSingleton(sp =>
@@ -224,10 +224,11 @@ using (var scope = app.Services.CreateScope())
         Console.WriteLine("=== [SYSTEM WARNING] Bỏ qua lỗi ngắt mạch DB: " + ex.Message);
     }
 
-    // Tự động kết nối Webhook Telegram Bot với website EcommerceHue trên Render
+    // Tự động kết nối Webhook Telegram Bot với website EcommerceHue trên Render và nhận diện Bot Username
     try
     {
         var telegramService = services.GetRequiredService<TelegramService>();
+        await telegramService.FetchBotUsernameFromApiAsync();
         await telegramService.SetWebhookAsync("https://ecommercehue.onrender.com/api/telegram/webhook");
     }
     catch (Exception tgEx)
