@@ -86,7 +86,7 @@ public class MessengerService
 
         try
         {
-            // Làm sạch ký tự Markdown (loại bỏ ** và *) thành văn bản thuần sạch đẹp trên Messenger
+            // Làm sạch hoàn toàn thẻ HTML, giải mã HTML Entities và loại bỏ Markdown thừa thành văn bản thuần sạch đẹp trên Messenger
             var cleanText = CleanMarkdownForMessenger(messageText);
 
             // Facebook giới hạn độ dài tin nhắn tối đa 2000 ký tự. Cắt nhỏ an toàn ở mức 1900 ký tự.
@@ -133,8 +133,8 @@ public class MessengerService
     }
 
     /// <summary>
-    /// Loại bỏ các ký tự định dạng Markdown thừa như ** và * thành văn bản thuần
-    /// để hiển thị đẹp mắt, không dính dấu sao thô trong khung chat Facebook Messenger.
+    /// Làm sạch hoàn toàn thẻ HTML (&lt;b&gt;, &lt;i&gt;, &lt;br&gt;), giải mã HTML Entities (&amp;#243;, &amp;#224;, &amp;amp;)
+    /// và loại bỏ ký tự Markdown thừa (** và *) thành văn bản thuần sạch đẹp, hiển thị chuẩn xác trên Facebook Messenger.
     /// </summary>
     public static string CleanMarkdownForMessenger(string text)
     {
@@ -143,14 +143,31 @@ public class MessengerService
             return string.Empty;
         }
 
-        // 1. Loại bỏ cặp ** đậm (ví dụ: **Mè xửng** -> Mè xửng)
-        var cleaned = text.Replace("**", "");
+        var cleaned = text;
 
-        // 2. Chuyển đổi bullet markdown "* " ở đầu dòng thành ký tự tròn đẹp mắt "• "
+        // 1. Chuyển đổi thẻ xuống dòng HTML (<br>, <br/>, <br />) thành ký tự xuống dòng thuần \n
+        cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"(?i)<\s*br\s*/?>", "\n");
+
+        // 2. Chuyển đổi thẻ kết thúc đoạn/khối (</p>, </div>) thành ký tự xuống dòng để nội dung không bị dính chữ
+        cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"(?i)</\s*(p|div)\s*>", "\n");
+
+        // 3. Loại bỏ toàn bộ thẻ HTML còn lại (<b>, </b>, <i>, </i>, <code>, </code>, <strong>, v.v.)
+        cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"<[^>]+>", string.Empty);
+
+        // 4. Giải mã toàn bộ HTML Entities (ví dụ: x&#243;m 11 -> xóm 11, Tr&#224; sen -> Trà sen, &amp; -> &, &quot; -> ", v.v.)
+        cleaned = System.Net.WebUtility.HtmlDecode(cleaned);
+
+        // 5. Loại bỏ cặp dấu ** in đậm trong Markdown (ví dụ: **Mè xửng** -> Mè xửng)
+        cleaned = cleaned.Replace("**", "");
+
+        // 6. Chuyển đổi ký tự gạch đầu dòng Markdown "* " ở đầu dòng thành ký tự bullet tròn đẹp mắt "• "
         cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"(?m)^\s*\*\s+", "• ");
 
-        // 3. Loại bỏ ký tự * nghiêng còn lại (ví dụ: *chú ý* -> chú ý)
+        // 7. Loại bỏ ký tự * in nghiêng còn lại (ví dụ: *chú ý* -> chú ý)
         cleaned = cleaned.Replace("*", "");
+
+        // 8. Thu gọn nhiều dòng trống liên tiếp xuống tối đa 2 dòng để giao diện gọn gàng
+        cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\n{3,}", "\n\n");
 
         return cleaned.Trim();
     }

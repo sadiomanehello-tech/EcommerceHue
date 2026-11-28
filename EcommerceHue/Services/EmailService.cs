@@ -77,16 +77,18 @@ namespace EcommerceHue.Services
                 {
                     var supportButtonsHtml = $"""
                         <div style="text-align: center; margin: 25px 0;">
-                            <div style="display: inline-block; margin-bottom: 8px;">
-                                <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
-                                    ✈️ Tra cứu hành trình đơn hàng trên Telegram
-                                </a>
-                                <a href="{messengerLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25);">
-                                    💬 Tư vấn & Hỗ trợ qua Facebook Messenger
+                            <div style="margin-bottom: 10px;">
+                                <a href="{messengerLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; min-width: 290px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25); text-align: center;">
+                                    💬 Tư vấn AI &amp; Tra cứu đơn qua Messenger
                                 </a>
                             </div>
-                            <div style="font-size: 12px; color: #666; margin-top: 6px;">
-                                (Nhận cập nhật tiến độ vận chuyển và tư vấn tự động qua AI 24/7)
+                            <div>
+                                <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; min-width: 290px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25); text-align: center;">
+                                    ✈️ Tư vấn AI &amp; Tra cứu đơn qua Telegram
+                                </a>
+                            </div>
+                            <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                                (Hỗ trợ giải đáp thắc mắc và tra cứu tiến độ đơn hàng tự động 24/7)
                             </div>
                         </div>
                     """;
@@ -231,15 +233,20 @@ namespace EcommerceHue.Services
                                 </a>
                             </div>
 
-                            <!-- CỤM NÚT TƯ VẤN ĐA KÊNH AI (MESSENGER & TELEGRAM) -->
-                            <div style="text-align: center; margin: 15px 0 25px 0;">
-                                <div style="display: inline-block;">
-                                    <a href="{messengerLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 10px 20px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 20px; font-weight: bold; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 132, 255, 0.25);">
-                                        💬 Nhờ AI Tư vấn Quà Biếu trên Messenger
+                            <!-- CỤM NÚT TƯ VẤN ĐA KÊNH AI (MESSENGER & TELEGRAM XẾP DỌC) -->
+                            <div style="text-align: center; margin: 20px 0 25px 0;">
+                                <div style="margin-bottom: 10px;">
+                                    <a href="{messengerLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; min-width: 290px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25); text-align: center;">
+                                        💬 Tư vấn AI &amp; Tra cứu đơn qua Messenger
                                     </a>
-                                    <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 10px 20px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 20px; font-weight: bold; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 136, 204, 0.25);">
-                                        ✈️ Trợ lý AI & Tra cứu trên Telegram
+                                </div>
+                                <div>
+                                    <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; min-width: 290px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25); text-align: center;">
+                                        ✈️ Tư vấn AI &amp; Tra cứu đơn qua Telegram
                                     </a>
+                                </div>
+                                <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                                    (Hỗ trợ giải đáp thắc mắc và tư vấn quà biếu đặc sản Huế 24/7)
                                 </div>
                             </div>
 
