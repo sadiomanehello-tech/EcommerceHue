@@ -36,14 +36,17 @@ namespace EcommerceHue.Services
         private readonly string _apiKey;
         private readonly ILogger<EmailService> _logger;
         private readonly TelegramService? _telegramService;
+        private readonly MessengerService? _messengerService;
 
         public EmailService(
             IConfiguration configuration,
             ILogger<EmailService> logger,
-            TelegramService? telegramService = null)
+            TelegramService? telegramService = null,
+            MessengerService? messengerService = null)
         {
             _logger = logger;
             _telegramService = telegramService;
+            _messengerService = messengerService;
             _httpClient = new HttpClient();
             
             // Đọc cấu hình mã bảo mật an toàn từ biến môi trường của Render
@@ -65,30 +68,36 @@ namespace EcommerceHue.Services
 
             try
             {
-                // Đảm bảo nút tra cứu Telegram Bot luôn hiện diện trong email xác nhận đơn hàng với link động
+                // Đảm bảo nút tra cứu Telegram Bot & Facebook Messenger luôn hiện diện trong email hành trình đơn hàng với link động
                 var finalHtmlContent = htmlContent;
                 var telegramLink = _telegramService?.GetBotLink() ?? "https://t.me/ecommercehue_bot";
+                var messengerLink = _messengerService?.GetPageUrl() ?? "https://m.me";
 
-                if (!string.IsNullOrWhiteSpace(finalHtmlContent) && !finalHtmlContent.Contains("t.me/"))
+                if (!string.IsNullOrWhiteSpace(finalHtmlContent) && !finalHtmlContent.Contains("t.me/") && !finalHtmlContent.Contains("m.me"))
                 {
-                    var telegramButtonHtml = $"""
+                    var supportButtonsHtml = $"""
                         <div style="text-align: center; margin: 25px 0;">
-                            <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 26px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
-                                ✈️ Tra cứu hành trình đơn hàng trên Telegram
-                            </a>
+                            <div style="display: inline-block; margin-bottom: 8px;">
+                                <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
+                                    ✈️ Tra cứu hành trình đơn hàng trên Telegram
+                                </a>
+                                <a href="{messengerLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25);">
+                                    💬 Tư vấn & Hỗ trợ qua Facebook Messenger
+                                </a>
+                            </div>
                             <div style="font-size: 12px; color: #666; margin-top: 6px;">
-                                (Nhận cập nhật tiến độ vận chuyển và tư vấn tự động 24/7)
+                                (Nhận cập nhật tiến độ vận chuyển và tư vấn tự động qua AI 24/7)
                             </div>
                         </div>
                     """;
 
                     if (finalHtmlContent.Contains("</body>"))
                     {
-                        finalHtmlContent = finalHtmlContent.Replace("</body>", telegramButtonHtml + "</body>");
+                        finalHtmlContent = finalHtmlContent.Replace("</body>", supportButtonsHtml + "</body>");
                     }
                     else
                     {
-                        finalHtmlContent += telegramButtonHtml;
+                        finalHtmlContent += supportButtonsHtml;
                     }
                 }
 
@@ -160,6 +169,9 @@ namespace EcommerceHue.Services
                     ? $" | Giảm tối đa: <strong style='color: #4a154b;'>{coupon.MaxDiscountAmount.Value:N0} đ</strong>"
                     : string.Empty;
 
+                var telegramLink = _telegramService?.GetBotLink() ?? "https://t.me/ecommercehue_bot";
+                var messengerLink = _messengerService?.GetPageUrl() ?? "https://m.me";
+
                 string htmlBody = $"""
                 <!DOCTYPE html>
                 <html lang="vi">
@@ -212,11 +224,23 @@ namespace EcommerceHue.Services
                             </div>
 
                             <!-- NÚT MUA SẮM NGAY -->
-                            <div style="text-align: center; margin: 30px 0;">
+                            <div style="text-align: center; margin: 30px 0 15px 0;">
                                 <a href="https://ecommercehue.onrender.com" 
                                    style="display: inline-block; background: linear-gradient(135deg, #7e22ce 0%, #581c87 100%); color: #ffffff; text-decoration: none; padding: 14px 34px; border-radius: 30px; font-weight: bold; font-size: 15px; box-shadow: 0 4px 12px rgba(88, 28, 135, 0.3);">
                                     🛒 MUA SẮM & ÁP DỤNG MÃ NGAY
                                 </a>
+                            </div>
+
+                            <!-- CỤM NÚT TƯ VẤN ĐA KÊNH AI (MESSENGER & TELEGRAM) -->
+                            <div style="text-align: center; margin: 15px 0 25px 0;">
+                                <div style="display: inline-block;">
+                                    <a href="{messengerLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 10px 20px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 20px; font-weight: bold; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 132, 255, 0.25);">
+                                        💬 Nhờ AI Tư vấn Quà Biếu trên Messenger
+                                    </a>
+                                    <a href="{telegramLink}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 10px 20px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 20px; font-weight: bold; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 136, 204, 0.25);">
+                                        ✈️ Trợ lý AI & Tra cứu trên Telegram
+                                    </a>
+                                </div>
                             </div>
 
                             <p style="font-size: 13px; color: #777; line-height: 1.5; margin-bottom: 0;">

@@ -68,7 +68,7 @@ public class MessengerService
 
     /// <summary>
     /// Gửi tin nhắn văn bản tới người dùng qua PSID (Page-Scoped ID) sử dụng Meta Graph API v21.0.
-    /// Tự động phân đoạn tin nhắn nếu nội dung vượt quá giới hạn 2000 ký tự của Facebook Messenger.
+    /// Tự động làm sạch các ký tự Markdown thừa (** và *) và phân đoạn tin nhắn nếu vượt quá 2000 ký tự.
     /// </summary>
     public async Task<bool> SendTextMessageAsync(string recipientId, string messageText)
     {
@@ -86,8 +86,11 @@ public class MessengerService
 
         try
         {
+            // Làm sạch ký tự Markdown (loại bỏ ** và *) thành văn bản thuần sạch đẹp trên Messenger
+            var cleanText = CleanMarkdownForMessenger(messageText);
+
             // Facebook giới hạn độ dài tin nhắn tối đa 2000 ký tự. Cắt nhỏ an toàn ở mức 1900 ký tự.
-            var chunks = SplitMessage(messageText, 1900);
+            var chunks = SplitMessage(cleanText, 1900);
             var httpClient = _httpClientFactory.CreateClient("MessengerApiClient");
             httpClient.Timeout = TimeSpan.FromSeconds(10);
 
@@ -127,6 +130,29 @@ public class MessengerService
             _logger.LogError(ex, "[Messenger] Ngoại lệ khi gửi tin nhắn tới PSID {RecipientId}: {Message}", recipientId, ex.Message);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Loại bỏ các ký tự định dạng Markdown thừa như ** và * thành văn bản thuần
+    /// để hiển thị đẹp mắt, không dính dấu sao thô trong khung chat Facebook Messenger.
+    /// </summary>
+    public static string CleanMarkdownForMessenger(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return string.Empty;
+        }
+
+        // 1. Loại bỏ cặp ** đậm (ví dụ: **Mè xửng** -> Mè xửng)
+        var cleaned = text.Replace("**", "");
+
+        // 2. Chuyển đổi bullet markdown "* " ở đầu dòng thành ký tự tròn đẹp mắt "• "
+        cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"(?m)^\s*\*\s+", "• ");
+
+        // 3. Loại bỏ ký tự * nghiêng còn lại (ví dụ: *chú ý* -> chú ý)
+        cleaned = cleaned.Replace("*", "");
+
+        return cleaned.Trim();
     }
 
     /// <summary>

@@ -26,10 +26,12 @@ public class CartController(
     PayOS payOS,
     DatabaseBackupService backupService,
     IOrderExpirationService orderExpirationService,
-    TelegramService telegramService) : Controller
+    TelegramService telegramService,
+    MessengerService messengerService) : Controller
 {
     private readonly IEmailService _emailService = emailService;
     private readonly TelegramService _telegramService = telegramService;
+    private readonly MessengerService _messengerService = messengerService;
 
     // Khóa Session duy nhất cho giỏ hàng
     private const string CartSessionKey = "ShoppingCart";
@@ -1652,9 +1654,14 @@ public class CartController(
                             <p style="font-size: 14px; line-height: 1.6;">Hệ thống EcommerceHue đã ghi nhận thanh toán thành công cho đơn hàng <strong>#{order.OrderCode}</strong>.</p>
                             <p style="font-size: 14px; line-height: 1.6;">Đơn hàng của bạn hiện đang được đóng gói cẩn thận để chuẩn bị bàn giao cho bưu tá giao hàng.</p>
                             <div style="text-align: center; margin: 25px 0;">
-                                <a href="{_telegramService.GetBotLink()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 26px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
-                                    ✈️ Tra cứu hành trình đơn hàng trên Telegram
-                                </a>
+                                <div style="display: inline-block; margin-bottom: 6px;">
+                                    <a href="{_telegramService.GetBotLink()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
+                                        ✈️ Tra cứu hành trình đơn hàng trên Telegram
+                                    </a>
+                                    <a href="{_messengerService.GetPageUrl()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25);">
+                                        💬 Tư vấn & Hỗ trợ qua Facebook Messenger
+                                    </a>
+                                </div>
                                 <div style="font-size: 12px; color: #666; margin-top: 6px;">
                                     (Nhắn mã <code>{order.OrderCode}</code> để kiểm tra hành trình đơn hàng bất cứ lúc nào)
                                 </div>
@@ -1857,13 +1864,18 @@ public class CartController(
                         </tfoot>
                     </table>
 
-                    <!-- Nút tra cứu Telegram Bot -->
+                    <!-- Nút tra cứu Telegram Bot & Facebook Messenger -->
                     <div style="text-align: center; margin: 22px 0 15px 0;">
-                        <a href="{_telegramService.GetBotLink()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
-                            ✈️ Tra cứu hành trình đơn hàng trên Telegram
-                        </a>
+                        <div style="display: inline-block; margin-bottom: 6px;">
+                            <a href="{_telegramService.GetBotLink()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
+                                ✈️ Tra cứu hành trình đơn hàng trên Telegram
+                            </a>
+                            <a href="{_messengerService.GetPageUrl()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25);">
+                                💬 Tư vấn & Hỗ trợ qua Facebook Messenger
+                            </a>
+                        </div>
                         <div style="font-size: 12px; color: #666; margin-top: 6px;">
-                            (Nhắn mã <code>{order.OrderCode}</code> tới Bot để nhận cập nhật trạng thái đơn hàng 24/7)
+                            (Nhắn mã <code>{order.OrderCode}</code> tới Bot hoặc Messenger để nhận cập nhật trạng thái đơn hàng 24/7)
                         </div>
                     </div>
 
@@ -1978,13 +1990,18 @@ public class CartController(
                         </tfoot>
                     </table>
 
-                    <!-- Nút tra cứu Telegram Bot -->
+                    <!-- Nút tra cứu Telegram Bot & Facebook Messenger -->
                     <div style="text-align: center; margin: 20px 0;">
-                        <a href="{_telegramService.GetBotLink()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
-                            ✈️ Tra cứu hành trình đơn hàng trên Telegram
-                        </a>
+                        <div style="display: inline-block; margin-bottom: 6px;">
+                            <a href="{_telegramService.GetBotLink()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0088cc; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 136, 204, 0.25);">
+                                ✈️ Tra cứu hành trình đơn hàng trên Telegram
+                            </a>
+                            <a href="{_messengerService.GetPageUrl()}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin: 4px; padding: 12px 24px; background-color: #0084ff; color: #ffffff; text-decoration: none; border-radius: 25px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 132, 255, 0.25);">
+                                💬 Tư vấn & Hỗ trợ qua Facebook Messenger
+                            </a>
+                        </div>
                         <div style="font-size: 12px; color: #666; margin-top: 6px;">
-                            (Theo dõi tiến độ đơn hàng và tư vấn tự động qua Telegram 24/7)
+                            (Theo dõi tiến độ đơn hàng và tư vấn tự động qua AI 24/7)
                         </div>
                     </div>
 
