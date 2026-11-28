@@ -72,6 +72,9 @@ builder.Services.AddHttpClient();
 // --- Đăng ký Dịch vụ gửi thông báo Telegram Bot ---
 builder.Services.AddScoped<TelegramService>();
 
+// --- Đăng ký Dịch vụ Facebook Messenger ---
+builder.Services.AddScoped<MessengerService>();
+
 // --- Đăng ký Dịch vụ Trợ lý AI Thông minh (Gemini API + SQLite) ---
 builder.Services.AddScoped<AiAssistantService>();
 

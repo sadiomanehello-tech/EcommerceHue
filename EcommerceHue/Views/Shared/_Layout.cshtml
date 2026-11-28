@@ -1,4 +1,5 @@
 @inject EcommerceHue.Services.TelegramService TelegramService
+@inject EcommerceHue.Services.MessengerService MessengerService
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -213,9 +214,12 @@
                             <span class="text-warning">🚚</span>
                             <span class="text-muted">Giao hàng toàn quốc - Đóng gói cẩn thận</span>
                         </li>
-                        <li class="mt-2 pt-2 border-top border-light-subtle">
+                        <li class="mt-2 pt-2 border-top border-light-subtle d-flex flex-column gap-2">
                             <a href="@TelegramService.GetBotLink()" target="_blank" rel="noopener noreferrer" class="badge rounded-pill px-3 py-2 text-decoration-none text-white d-inline-flex align-items-center gap-1 shadow-xs fw-semibold" style="background-color: #0088cc; font-size: 0.85rem;" title="Mở Telegram Bot tư vấn và tra cứu đơn hàng 24/7">
                                 ✈️ Trợ lý AI &amp; Tra cứu đơn qua Telegram 24/7
+                            </a>
+                            <a href="@MessengerService.GetPageUrl()" target="_blank" rel="noopener noreferrer" class="badge rounded-pill px-3 py-2 text-decoration-none text-white d-inline-flex align-items-center gap-1 shadow-xs fw-semibold" style="background-color: #0084ff; font-size: 0.85rem;" title="Tư vấn trực tiếp qua Facebook Messenger">
+                                💬 Tư vấn qua Facebook Messenger
                             </a>
                         </li>
                     </ul>
