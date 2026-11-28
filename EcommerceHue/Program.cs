@@ -163,8 +163,12 @@ app.Use(async (context, next) =>
 {
     string path = context.Request.Path.Value?.ToLower() ?? string.Empty;
 
-    // ĐỤC LỖ NGOẠI LỆ: Cho phép payOS, Telegram Webhook và API Chat hoạt động không bị chặn mật khẩu
-    if (path.Contains("/payos-webhook") || path.Contains("/api/telegram") || path.Contains("/api/chat"))
+    // ĐỤC LỖ NGOẠI LỆ: Cho phép payOS, Telegram Webhook, Facebook Messenger Webhook và API Chat hoạt động không bị chặn mật khẩu
+    if (path.Contains("/payos-webhook") || 
+        path.Contains("/api/telegram") || 
+        path.StartsWith("/api/messenger/webhook", StringComparison.OrdinalIgnoreCase) ||
+        path.Contains("/api/messenger") ||
+        path.Contains("/api/chat"))
     {
         await next();
         return;

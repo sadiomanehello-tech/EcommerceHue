@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using EcommerceHue.Services;
@@ -48,7 +49,7 @@ public class MessengerController : ControllerBase
             if (mode == "subscribe" && token == configuredVerifyToken)
             {
                 _logger.LogInformation("[MessengerWebhook] Xác thực Webhook thành công!");
-                return Content(challenge ?? string.Empty, "text/plain");
+                return Content(challenge ?? string.Empty, "text/plain", Encoding.UTF8);
             }
 
             _logger.LogWarning("[MessengerWebhook] Verify token không khớp hoặc mode sai. Token nhận: {Token}", token);
