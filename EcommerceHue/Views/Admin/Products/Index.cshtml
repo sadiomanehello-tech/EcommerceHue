@@ -25,6 +25,7 @@
             <a href="/Admin/Coupons" class="btn btn-outline-purple btn-sm" style="color: #6f42c1; border-color: #6f42c1;"><i class="bi bi-ticket-perforated"></i> Voucher & Email</a>
             <a href="/Admin/Orders" class="btn btn-outline-primary btn-sm"><i class="bi bi-receipt"></i> Đơn hàng</a>
             <a href="/Shipper/Scan" target="_blank" class="btn btn-warning btn-sm fw-bold text-dark"><i class="bi bi-upc-scan"></i> App Shipper</a>
+            <button class="btn btn-outline-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#categoryManagementModal" onclick="loadCategoriesForModal()"><i class="bi bi-folder2-open me-1"></i> Quản lý Danh mục</button>
             <button class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#createProductModal"><i class="bi bi-plus-circle"></i> Thêm sản phẩm</button>
             <button class="btn btn-outline-secondary btn-sm" onclick="window.location.reload();"><i class="bi bi-arrow-clockwise"></i> Làm mới</button>
         </div>
@@ -531,6 +532,84 @@
   </div>
 </div>
 
+<!-- ============================================================
+     MODAL QUẢN LÝ DANH MỤC ĐẶC SẢN (ADMIN CATEGORIES MANAGEMENT)
+     ============================================================ -->
+<div class="modal fade" id="categoryManagementModal" tabindex="-1" aria-labelledby="categoryManagementModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
+      <div class="modal-header text-white py-3" style="background: linear-gradient(135deg, #581c87 0%, #7e22ce 100%);">
+        <h5 class="modal-title fw-bold" id="categoryManagementModalLabel">
+          <i class="bi bi-folder2-open me-2"></i> QUẢN LÝ DANH MỤC ĐẶC SẢN HUẾ
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <!-- Khung thông báo Alert động trong Modal -->
+        <div id="categoryAlertContainer"></div>
+
+        <!-- KHỐI 1: THÊM NHANH DANH MỤC MỚI -->
+        <div class="card border-0 bg-light rounded-3 p-3 mb-4 shadow-sm" style="border-left: 4px solid #7e22ce !important;">
+          <h6 class="fw-bold mb-2" style="color: #581c87;"><i class="bi bi-plus-circle me-1"></i> Thêm Mới Danh Mục</h6>
+          <form id="formCreateCategory" onsubmit="handleCreateCategory(event);">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Tên danh mục mới <span class="text-danger">*</span></label>
+                <input type="text" id="newCatName" class="form-control form-control-sm" placeholder="Ví dụ: Bánh &amp; Kẹo Cố Đô..." required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Thứ tự hiển thị</label>
+                <input type="number" id="newCatDisplayOrder" class="form-control form-control-sm" placeholder="1, 2, 3..." value="0" min="0" />
+              </div>
+              <div class="col-md-3">
+                <button type="submit" class="btn btn-sm text-white w-100 fw-semibold" style="background-color: #7e22ce;" id="btnSubmitNewCat">
+                  <i class="bi bi-plus-lg me-1"></i> Tạo Danh Mục
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- KHỐI 2: BẢNG DANH SÁCH TOÀN BỘ DANH MỤC HIỆN TẠI -->
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-list-ul me-1"></i> Danh Sách Danh Mục Hiện Có</h6>
+          <span class="badge bg-secondary rounded-pill" id="catTotalCountBadge">0 danh mục</span>
+        </div>
+
+        <div class="table-responsive border rounded-3 overflow-hidden shadow-xs">
+          <table class="table table-hover align-middle mb-0" id="categoriesTable">
+            <thead class="table-light small text-uppercase fw-bold text-muted border-bottom">
+              <tr>
+                <th style="width: 70px;" class="text-center">Thứ Tự</th>
+                <th>Tên Danh Mục &amp; Sản Phẩm</th>
+                <th style="width: 170px;" class="text-center">Trạng Thái Trang Chủ</th>
+                <th style="width: 150px;" class="text-center">Hành Động</th>
+              </tr>
+            </thead>
+            <tbody id="categoriesTableBody">
+              <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                  <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                  Đang tải dữ liệu danh mục...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-text small text-muted mt-2">
+          <i class="bi bi-info-circle me-1"></i> <strong>Lưu ý nghiệp vụ:</strong> Tắt trạng thái <em>Ẩn / Hiện</em> sẽ ngay lập tức ẩn danh mục chưa kinh doanh khỏi thanh điều hướng trang chủ. Nếu danh mục đang có sản phẩm, hệ thống bắt buộc sử dụng tính năng <em>Ẩn</em> để bảo toàn lịch sử đơn hàng cũ.
+        </div>
+      </div>
+
+      <div class="modal-footer bg-light py-2">
+        <button type="button" class="btn btn-secondary rounded-pill px-4 btn-sm" data-bs-dismiss="modal">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 4. JAVASCRIPT AJAX ĐIỀU KHIỂN MỞ POP-UP VÀ LƯU NGẦM -->
 <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -953,4 +1032,334 @@
             if (elSum) elSum.innerText = totalStock;
         }
     });
+
+    // =========================================================================
+    // 5. JAVASCRIPT ĐIỀU KHIỂN QUẢN LÝ DANH MỤC (ADMIN CATEGORY MANAGEMENT)
+    // =========================================================================
+
+    // Hiển thị thông báo Alert bên trong Modal Quản lý Danh mục
+    function showCategoryAlert(message, type = 'success') {
+        const container = document.getElementById('categoryAlertContainer');
+        if (!container) return;
+        const icon = type === 'success' ? 'bi-check-circle-fill' : type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill';
+        container.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show py-2 px-3 small rounded-3 mb-3" role="alert">
+                <i class="bi ${icon} me-2"></i> ${message}
+                <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        `;
+        container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (type === 'success') {
+            setTimeout(() => {
+                const alertEl = container.querySelector('.alert');
+                if (alertEl) {
+                    const bsAlert = bootstrap.Alert.getInstance(alertEl) || new bootstrap.Alert(alertEl);
+                    bsAlert.close();
+                }
+            }, 4500);
+        }
+    }
+
+    // Tải danh sách danh mục kèm số lượng sản phẩm từ server
+    async function loadCategoriesForModal() {
+        const tbody = document.getElementById('categoriesTableBody');
+        const badge = document.getElementById('catTotalCountBadge');
+        if (!tbody) return;
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                    Đang tải dữ liệu danh mục...
+                </td>
+            </tr>
+        `;
+
+        try {
+            const res = await fetch('/Admin/Categories/GetAll');
+            const data = await res.json();
+
+            if (data.success && Array.isArray(data.categories)) {
+                renderCategoriesTable(data.categories);
+                if (badge) badge.innerText = `${data.categories.length} danh mục`;
+                syncCategorySelectDropdowns(data.categories);
+            } else {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="text-center py-3 text-danger">
+                            <i class="bi bi-exclamation-triangle me-1"></i> ${data.message || 'Không thể tải danh sách danh mục.'}
+                        </td>
+                    </tr>
+                `;
+            }
+        } catch (err) {
+            console.error(err);
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="text-center py-3 text-danger">
+                        <i class="bi bi-wifi-off me-1"></i> Lỗi kết nối máy chủ khi tải danh mục!
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    // Render HTML từng dòng danh mục vào bảng
+    function renderCategoriesTable(categories) {
+        const tbody = document.getElementById('categoriesTableBody');
+        if (!tbody) return;
+
+        if (categories.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="text-center py-4 text-muted">
+                        Chưa có danh mục nào trong hệ thống. Hãy thêm danh mục đầu tiên phía trên!
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        let html = '';
+        categories.forEach(cat => {
+            const statusBadge = cat.isActive
+                ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>Đang hiển thị</span>`
+                : `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1"><i class="bi bi-eye-slash-fill me-1"></i>Đang ẩn</span>`;
+
+            const toggleBtn = `
+                <button type="button" class="btn btn-sm btn-outline-${cat.isActive ? 'warning' : 'success'} py-0 px-2 rounded-pill mt-1" style="font-size: 0.75rem;" onclick="toggleCategoryStatus(${cat.id})">
+                    <i class="bi bi-${cat.isActive ? 'eye-slash' : 'eye'} me-1"></i>${cat.isActive ? 'Ẩn khỏi web' : 'Hiện lên web'}
+                </button>
+            `;
+
+            const safeName = cat.name.replace(/'/g, "\\'");
+
+            html += `
+                <tr id="cat-row-${cat.id}">
+                    <td class="text-center fw-bold text-muted small">
+                        <span class="badge bg-light text-dark border px-2 py-1">${cat.displayOrder || 0}</span>
+                    </td>
+                    <td>
+                        <div id="cat-view-${cat.id}">
+                            <span class="fw-bold text-dark fs-6">${cat.name}</span>
+                            <span class="badge bg-primary-subtle text-primary border ms-2 small" title="Số sản phẩm liên kết">
+                                <i class="bi bi-box-seam me-1"></i>${cat.productCount} sản phẩm
+                            </span>
+                            ${cat.description ? `<div class="small text-muted text-truncate mt-1" style="max-width: 320px;" title="${cat.description}">${cat.description}</div>` : ''}
+                        </div>
+                        <div id="cat-edit-${cat.id}" class="d-none mt-1">
+                            <div class="row g-1 align-items-center">
+                                <div class="col-8">
+                                    <input type="text" id="edit-cat-name-${cat.id}" class="form-control form-control-sm" value="${cat.name}" placeholder="Tên danh mục..." required />
+                                </div>
+                                <div class="col-4">
+                                    <input type="number" id="edit-cat-order-${cat.id}" class="form-control form-control-sm" value="${cat.displayOrder || 0}" placeholder="Thứ tự" title="Thứ tự hiển thị" />
+                                </div>
+                                <div class="col-12 mt-1 d-flex gap-1">
+                                    <button type="button" class="btn btn-success btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="saveEditCategory(${cat.id})">
+                                        <i class="bi bi-check-lg"></i> Lưu
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="cancelEditCategory(${cat.id})">
+                                        <i class="bi bi-x-lg"></i> Hủy
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <div class="d-flex flex-column align-items-center">
+                            ${statusBadge}
+                            ${toggleBtn}
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-1">
+                            <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" title="Sửa tên danh mục" onclick="startEditCategory(${cat.id})">
+                                <i class="bi bi-pencil-square"></i> Sửa
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm px-2 py-1" title="Xóa danh mục" onclick="handleDeleteCategory(${cat.id}, '${safeName}', ${cat.productCount})">
+                                <i class="bi bi-trash"></i> Xóa
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = html;
+    }
+
+    // Xử lý tạo danh mục mới
+    async function handleCreateCategory(event) {
+        event.preventDefault();
+        const inputName = document.getElementById('newCatName');
+        const inputOrder = document.getElementById('newCatDisplayOrder');
+        const btn = document.getElementById('btnSubmitNewCat');
+        if (!inputName || !inputName.value.trim()) return;
+
+        const originalBtnHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> Đang tạo...`;
+        }
+
+        const formData = new FormData();
+        formData.append('name', inputName.value.trim());
+        formData.append('displayOrder', inputOrder ? inputOrder.value : 0);
+
+        try {
+            const res = await fetch('/Admin/Categories/Create', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                showCategoryAlert(`✅ ${data.message}`, 'success');
+                inputName.value = '';
+                if (inputOrder) inputOrder.value = '0';
+                await loadCategoriesForModal();
+            } else {
+                showCategoryAlert(`❌ ${data.message}`, 'danger');
+            }
+        } catch (err) {
+            console.error(err);
+            showCategoryAlert('Lỗi mạng khi tạo danh mục mới!', 'danger');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
+        }
+    }
+
+    // Chuyển đổi trạng thái Ẩn / Hiện của danh mục
+    async function toggleCategoryStatus(id) {
+        const formData = new FormData();
+        formData.append('id', id);
+
+        try {
+            const res = await fetch('/Admin/Categories/ToggleCategoryStatus', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                showCategoryAlert(`✅ ${data.message}`, 'success');
+                await loadCategoriesForModal();
+            } else {
+                showCategoryAlert(`❌ ${data.message}`, 'danger');
+            }
+        } catch (err) {
+            console.error(err);
+            showCategoryAlert('Lỗi kết nối khi thay đổi trạng thái danh mục!', 'danger');
+        }
+    }
+
+    // Kích hoạt giao diện sửa tên trực tiếp
+    function startEditCategory(id) {
+        const viewEl = document.getElementById(`cat-view-${id}`);
+        const editEl = document.getElementById(`cat-edit-${id}`);
+        if (viewEl && editEl) {
+            viewEl.classList.add('d-none');
+            editEl.classList.remove('d-none');
+            const input = document.getElementById(`edit-cat-name-${id}`);
+            if (input) input.focus();
+        }
+    }
+
+    // Hủy bỏ chế độ sửa
+    function cancelEditCategory(id) {
+        const viewEl = document.getElementById(`cat-view-${id}`);
+        const editEl = document.getElementById(`cat-edit-${id}`);
+        if (viewEl && editEl) {
+            viewEl.classList.remove('d-none');
+            editEl.classList.add('d-none');
+        }
+    }
+
+    // Lưu chỉnh sửa tên danh mục
+    async function saveEditCategory(id) {
+        const inputName = document.getElementById(`edit-cat-name-${id}`);
+        const inputOrder = document.getElementById(`edit-cat-order-${id}`);
+        if (!inputName || !inputName.value.trim()) {
+            alert('Tên danh mục không được để trống.');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('id', id);
+        formData.append('name', inputName.value.trim());
+        if (inputOrder) formData.append('displayOrder', inputOrder.value);
+
+        try {
+            const res = await fetch('/Admin/Categories/Update', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                showCategoryAlert(`✅ ${data.message}`, 'success');
+                await loadCategoriesForModal();
+            } else {
+                showCategoryAlert(`❌ ${data.message}`, 'danger');
+            }
+        } catch (err) {
+            console.error(err);
+            showCategoryAlert('Lỗi kết nối khi cập nhật danh mục!', 'danger');
+        }
+    }
+
+    // Xử lý Xóa danh mục (cảnh báo nếu đang có sản phẩm liên kết)
+    async function handleDeleteCategory(id, name, productCount) {
+        if (productCount > 0) {
+            showCategoryAlert(
+                `⚠️ <strong>Không thể xóa:</strong> Danh mục <strong>"${name}"</strong> hiện đang có <strong>${productCount} sản phẩm</strong> liên kết (kể cả sản phẩm trong hóa đơn cũ). Vui lòng chuyển các sản phẩm sang danh mục khác trước khi xóa, hoặc sử dụng tính năng <strong>"Ẩn khỏi web"</strong> để bảo toàn toàn vẹn dữ liệu hệ thống!`,
+                'warning'
+            );
+            return;
+        }
+
+        if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn danh mục "${name}" không?\nThao tác này sẽ đồng bộ và lưu vào CSDL mây!`)) {
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('id', id);
+
+        try {
+            const res = await fetch('/Admin/Categories/Delete', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                showCategoryAlert(`✅ ${data.message}`, 'success');
+                await loadCategoriesForModal();
+            } else {
+                showCategoryAlert(`❌ ${data.message}`, 'danger');
+            }
+        } catch (err) {
+            console.error(err);
+            showCategoryAlert('Lỗi kết nối khi xóa danh mục!', 'danger');
+        }
+    }
+
+    // Đồng bộ các thẻ select danh mục trên các Modal khác của trang
+    function syncCategorySelectDropdowns(categories) {
+        document.querySelectorAll('.select-category').forEach(sel => {
+            const currentVal = sel.value;
+            let optionsHtml = '';
+            categories.forEach(c => {
+                const selected = c.id == currentVal ? 'selected' : '';
+                optionsHtml += `<option value="${c.id}" ${selected}>${c.name}</option>`;
+            });
+            if (optionsHtml) {
+                sel.innerHTML = optionsHtml;
+            }
+        });
+    }
 </script>

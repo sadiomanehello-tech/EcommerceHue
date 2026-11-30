@@ -53,6 +53,9 @@ public static class SeedData
         // Đảm bảo bảng Products có đầy đủ 3 cột mới mở rộng cho sản phẩm thực phẩm / thủ công
         await EnsureProductColumnsAsync(context);
 
+        // Đảm bảo bảng Categories có đầy đủ cột DisplayOrder và IsActive (ALTER TABLE cho SQLite an toàn)
+        await EnsureCategoryColumnsAsync(context);
+
         // 2. Khởi tạo danh mục đặc sản Huế nếu chưa có hoặc bổ sung các danh mục mẫu mới
         var defaultCategories = new (string Name, string Description, string ImageUrl, int Order)[]
         {
@@ -572,6 +575,82 @@ public static class SeedData
         catch (Exception ex)
         {
             Console.WriteLine($"=== [SQLITE CONNECTION ERROR] Lỗi khi kiểm tra cấu trúc bảng Coupons: {ex.Message} ===");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+        }
+    }
+
+    /// <summary>
+    /// Đảm bảo bảng Categories có đầy đủ thuộc tính IsActive và DisplayOrder trong SQLite bằng ALTER TABLE an toàn.
+    /// Giúp quản lý ẩn/hiện và sắp xếp danh mục mà không làm mất dữ liệu hiện có khi khởi động trên server.
+    /// </summary>
+    private static async Task EnsureCategoryColumnsAsync(EcommerceContext context)
+    {
+        var connectionString = context.Database.GetConnectionString();
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        try
+        {
+            SqliteConnection.ClearAllPools();
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+
+            // 1. Kiểm tra bảng Categories đã tồn tại chưa
+            using (var checkCmd = connection.CreateCommand())
+            {
+                checkCmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name='Categories';";
+                var tableName = await checkCmd.ExecuteScalarAsync();
+                if (tableName == null)
+                {
+                    Console.WriteLine("=== [SQLITE PRAGMA] Bảng Categories chưa tồn tại trong SQLite, bỏ qua ALTER TABLE. ===");
+                    return;
+                }
+            }
+
+            // 2. Lấy danh sách cột hiện có trong bảng Categories
+            var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = connection.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info('Categories');";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var colName = reader.GetString(1);
+                    existingColumns.Add(colName);
+                }
+            }
+
+            // 3. Danh sách các cột cần kiểm tra và bổ sung bằng ALTER TABLE
+            var requiredColumns = new (string Name, string Sql)[]
+            {
+                ("DisplayOrder", "ALTER TABLE Categories ADD COLUMN DisplayOrder INTEGER NOT NULL DEFAULT 0;"),
+                ("IsActive", "ALTER TABLE Categories ADD COLUMN IsActive INTEGER NOT NULL DEFAULT 1;")
+            };
+
+            foreach (var col in requiredColumns)
+            {
+                if (!existingColumns.Contains(col.Name))
+                {
+                    try
+                    {
+                        using var alterCmd = connection.CreateCommand();
+                        alterCmd.CommandText = col.Sql;
+                        await alterCmd.ExecuteNonQueryAsync();
+                        Console.WriteLine($"=== [SQLITE MIGRATION SUCCESS] Đã bổ sung thành công cột '{col.Name}' vào bảng Categories! ===");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"=== [SQLITE MIGRATION ERROR] Lỗi khi thêm cột '{col.Name}' vào Categories: {ex.Message} ===");
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SQLITE CONNECTION ERROR] Lỗi khi kiểm tra cấu trúc bảng Categories: {ex.Message} ===");
         }
         finally
         {

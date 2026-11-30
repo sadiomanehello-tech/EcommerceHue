@@ -65,6 +65,12 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
             entity.Property(c => c.ImageUrl)
                   .HasMaxLength(255);
 
+            entity.Property(c => c.DisplayOrder)
+                  .HasDefaultValue(0);
+
+            entity.Property(c => c.IsActive)
+                  .HasDefaultValue(true);
+
             // Đánh index để tìm kiếm theo tên nhanh hơn
             entity.HasIndex(c => c.Name)
                   .HasDatabaseName("IX_Categories_Name");

@@ -56,25 +56,26 @@ public class HomeController(
             .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Id)
             .ToListAsync();
 
-        // 2. Thống kê số lượng sản phẩm theo từng danh mục
+        // 2. Thống kê số lượng sản phẩm theo từng danh mục đang kích hoạt
         var categoryCounts = await context.Products
             .AsNoTracking()
-            .Where(p => p.IsAvailable)
+            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive))
             .GroupBy(p => p.CategoryId)
             .Select(g => new { CategoryId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.CategoryId, x => x.Count);
 
         var totalAllCount = await context.Products
             .AsNoTracking()
-            .CountAsync(p => p.IsAvailable);
+            .CountAsync(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
 
-        // 3. Khởi tạo truy vấn lọc sản phẩm
+        // 3. Khởi tạo truy vấn lọc sản phẩm (chỉ hiển thị sản phẩm thuộc danh mục đang hoạt động)
         var query = context.Products
             .AsNoTracking()
             .Include(p => p.Category)
-            .Where(p => p.IsAvailable);
+            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
 
         // Lọc theo ID danh mục nếu người dùng chọn trên Sidebar
         if (categoryId.HasValue && categoryId.Value > 0)

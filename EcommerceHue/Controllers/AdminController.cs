@@ -781,9 +781,203 @@ namespace EcommerceHue.Controllers
             return trimmed;
         }
 
+        // =====================================================================
+        // PHÂN HỆ QUẢN LÝ DANH MỤC ĐẶC SẢN (CATEGORIES MANAGEMENT)
+        // =====================================================================
+
+        /// <summary>
+        /// Lấy toàn bộ danh sách danh mục kèm thống kê số lượng sản phẩm liên kết (phục vụ Modal Quản lý Danh mục)
+        /// </summary>
+        [HttpGet("/Admin/Categories/GetAll")]
+        [HttpGet("/Admin/Categories/List")]
+        public async Task<IActionResult> GetCategoriesList()
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var categories = await _context.Categories
+                    .AsNoTracking()
+                    .OrderBy(c => c.DisplayOrder)
+                    .ThenBy(c => c.Id)
+                    .Select(c => new
+                    {
+                        c.Id,
+                        c.Name,
+                        c.Description,
+                        c.DisplayOrder,
+                        c.IsActive,
+                        ProductCount = c.Products.Count()
+                    })
+                    .ToListAsync();
+
+                return Json(new { success = true, categories });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Categories] Lỗi lấy danh sách danh mục: {Message}", ex.Message);
+                return Json(new { success = false, message = "Không thể tải danh sách danh mục: " + ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Bật / Tắt trạng thái Ẩn / Hiện của danh mục (ToggleCategoryStatus)
+        /// Tự động sao lưu database lên Supabase Storage sau khi cập nhật.
+        /// </summary>
+        [HttpPost("/Admin/Categories/ToggleCategoryStatus")]
+        [HttpPost("/Admin/Categories/ToggleStatus")]
+        public async Task<IActionResult> ToggleCategoryStatus(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var category = await _context.Categories.FindAsync(id);
+                if (category == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy danh mục yêu cầu." });
+                }
+
+                category.IsActive = !category.IsActive;
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Category] Đã đổi trạng thái danh mục #{Id} '{Name}' sang IsActive = {IsActive}",
+                    category.Id, category.Name, category.IsActive);
+
+                return Json(new
+                {
+                    success = true,
+                    id = category.Id,
+                    isActive = category.IsActive,
+                    message = $"Đã {(category.IsActive ? "kích hoạt hiển thị" : "ẩn")} danh mục '{category.Name}' khỏi trang chủ thành công!"
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Category] Lỗi đổi trạng thái danh mục #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi đổi trạng thái: " + ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Cập nhật tên danh mục, mô tả và thứ tự hiển thị.
+        /// Tự động sao lưu database lên Supabase Storage.
+        /// </summary>
+        [HttpPost("/Admin/Categories/Update")]
+        public async Task<IActionResult> UpdateCategory(int id, string name, string? description, int? displayOrder)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return Json(new { success = false, message = "Tên danh mục không được để trống." });
+            }
+
+            try
+            {
+                var category = await _context.Categories.FindAsync(id);
+                if (category == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy danh mục cần cập nhật." });
+                }
+
+                var cleanName = name.Trim();
+                var isDuplicate = await _context.Categories
+                    .AnyAsync(c => c.Id != id && c.Name.ToLower() == cleanName.ToLower());
+                if (isDuplicate)
+                {
+                    return Json(new { success = false, message = $"Tên danh mục '{cleanName}' đã trùng với một danh mục khác." });
+                }
+
+                var oldName = category.Name;
+                category.Name = cleanName;
+                if (description != null)
+                {
+                    category.Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+                }
+                if (displayOrder.HasValue)
+                {
+                    category.DisplayOrder = displayOrder.Value;
+                }
+
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Category] Đã cập nhật danh mục #{Id}: '{OldName}' -> '{NewName}'",
+                    category.Id, oldName, category.Name);
+
+                return Json(new
+                {
+                    success = true,
+                    category = new { category.Id, category.Name, category.Description, category.DisplayOrder, category.IsActive },
+                    message = $"Đã cập nhật danh mục '{category.Name}' thành công!"
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Category] Lỗi cập nhật danh mục #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi cập nhật danh mục: " + ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Xóa danh mục sản phẩm:
+        /// - Nếu danh mục đang có sản phẩm (kể cả đã xóa mềm), cảnh báo từ chối xóa để bảo toàn dữ liệu hóa đơn cũ, gợi ý dùng tính năng Ẩn.
+        /// - Nếu danh mục hoàn toàn trống, cho phép xóa vĩnh viễn và đồng bộ sao lưu lên Supabase Storage.
+        /// </summary>
+        [HttpPost("/Admin/Categories/Delete")]
+        public async Task<IActionResult> DeleteCategory(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var category = await _context.Categories
+                    .Include(c => c.Products)
+                    .FirstOrDefaultAsync(c => c.Id == id);
+
+                if (category == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy danh mục cần xóa." });
+                }
+
+                var productCount = category.Products.Count;
+                if (productCount > 0)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        hasProducts = true,
+                        productCount = productCount,
+                        message = $"⚠️ Danh mục '{category.Name}' đang có {productCount} sản phẩm liên kết (kể cả sản phẩm trong hóa đơn cũ). Vui lòng chuyển các sản phẩm sang danh mục khác trước khi xóa, hoặc sử dụng tính năng 'Ẩn danh mục' để bảo toàn toàn vẹn dữ liệu hệ thống!"
+                    });
+                }
+
+                var deletedName = category.Name;
+                _context.Categories.Remove(category);
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Category] Đã xóa vĩnh viễn danh mục trống #{Id}: '{Name}'", id, deletedName);
+
+                return Json(new
+                {
+                    success = true,
+                    message = $"Đã xóa vĩnh viễn danh mục '{deletedName}' thành công!"
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Category] Lỗi xóa danh mục #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi xóa danh mục: " + ex.Message });
+            }
+        }
+
+        [HttpPost("/Admin/Categories/Create")]
         [HttpPost("/Admin/Categories/QuickCreate")]
         [HttpPost("/Admin/QuickCreateCategory")]
-        public async Task<IActionResult> QuickCreateCategory(string name, string? description)
+        public async Task<IActionResult> QuickCreateCategory(string name, string? description, int? displayOrder)
         {
             if (!IsAdminAuthorized()) return StatusCode(403);
             if (string.IsNullOrWhiteSpace(name))
@@ -810,7 +1004,7 @@ namespace EcommerceHue.Controllers
                 {
                     Name = cleanName,
                     Description = !string.IsNullOrWhiteSpace(description) ? description.Trim() : $"Đặc sản thuộc nhóm {cleanName}",
-                    DisplayOrder = maxOrder + 1,
+                    DisplayOrder = displayOrder.HasValue ? displayOrder.Value : (maxOrder + 1),
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
                 };
@@ -824,7 +1018,7 @@ namespace EcommerceHue.Controllers
                 return Json(new
                 {
                     success = true,
-                    category = new { category.Id, category.Name },
+                    category = new { category.Id, category.Name, category.DisplayOrder, category.IsActive },
                     message = $"Đã tạo thành công danh mục mới '{category.Name}'!"
                 });
             }
