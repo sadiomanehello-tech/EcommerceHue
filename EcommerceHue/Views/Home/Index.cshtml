@@ -8,6 +8,26 @@
 <!-- ============================================================
      HERO BANNER CAROUSEL
      ============================================================ -->
+<style>
+    .hue-hero-carousel-wrapper .carousel-item {
+        min-height: 380px;
+        background-position: center center !important;
+        background-size: cover !important;
+        background-repeat: no-repeat !important;
+    }
+    @@media (max-width: 768px) {
+        .hue-hero-carousel-wrapper .carousel-item {
+            min-height: 260px !important;
+        }
+        .hue-hero-carousel-wrapper h1 {
+            font-size: 1.6rem !important;
+        }
+        .hue-hero-carousel-wrapper p.lead {
+            font-size: 0.95rem !important;
+        }
+    }
+</style>
+
 <section class="hue-hero-carousel-wrapper position-relative mb-4">
     @{
         var bannerList = Model.Banners?.ToList() ?? new List<EcommerceHue.Models.Banner>();
@@ -39,64 +59,105 @@
                 @for (int i = 0; i < bannerList.Count; i++)
                 {
                     var b = bannerList[i];
-                    <div class="carousel-item @(i == 0 ? "active" : "")" style="min-height: 400px; background: linear-gradient(135deg, rgba(146, 64, 14, 0.78) 0%, rgba(180, 83, 9, 0.72) 50%, rgba(120, 53, 15, 0.82) 100%), url('@b.ImageUrl') center/cover no-repeat;">
-                        <div class="container py-5 text-white text-center d-flex flex-column justify-content-center align-items-center" style="min-height: 400px;">
-                            @if (!string.IsNullOrWhiteSpace(b.BadgeText))
-                            {
-                                <span class="badge bg-warning text-dark fs-6 mb-3 px-3 py-2 rounded-pill shadow-xs fw-semibold">
-                                    @b.BadgeText
-                                </span>
-                            }
-                            <h1 class="display-4 fw-bold mb-3 text-shadow" style="text-shadow: 0 2px 10px rgba(0,0,0,0.5);">
-                                @b.Title
-                            </h1>
-                            @if (!string.IsNullOrWhiteSpace(b.Subtitle))
-                            {
-                                <p class="lead mb-4 text-white opacity-95 mx-auto" style="max-width: 680px; font-size: 1.15rem; text-shadow: 0 1px 5px rgba(0,0,0,0.4);">
-                                    @b.Subtitle
-                                </p>
-                            }
+                    var hasText = !string.IsNullOrWhiteSpace(b.Title) || !string.IsNullOrWhiteSpace(b.Subtitle) || !string.IsNullOrWhiteSpace(b.BadgeText);
+                    
+                    // Gradient nền: chỉ áp dụng khi có chữ để tạo độ tương phản vùng trung tâm; nếu không có chữ thì giữ ảnh nền nguyên bản sạch sẽ
+                    var bgStyle = hasText
+                        ? $"background: linear-gradient(135deg, rgba(20, 15, 10, 0.45) 0%, rgba(0, 0, 0, 0.35) 50%, rgba(20, 15, 10, 0.50) 100%), url('{b.ImageUrl}') center/cover no-repeat;"
+                        : $"background: url('{b.ImageUrl}') center/cover no-repeat;";
 
-                            @if (b.ActionType == "COPY_COUPON")
-                            {
-                                @if (Model.ActiveCoupons != null && Model.ActiveCoupons.Any())
+                    var couponCode = !string.IsNullOrWhiteSpace(b.ActionValue) ? b.ActionValue.Trim() : "HUELOVE20";
+                    var matchedCoupon = Model.ActiveCoupons?.FirstOrDefault(c => c.Code.Equals(couponCode, StringComparison.OrdinalIgnoreCase));
+                    var discountText = matchedCoupon != null ? $" (-{matchedCoupon.DiscountPercentage}%)" : "";
+                    var couponButtonText = !string.IsNullOrWhiteSpace(b.ButtonText) ? b.ButtonText : $"🎟️ Sao chép mã {couponCode}{discountText}";
+
+                    <div class="carousel-item @(i == 0 ? "active" : "")" style="@bgStyle">
+                        @if (hasText)
+                        {
+                            <div class="container py-4 text-white text-center d-flex flex-column justify-content-center align-items-center" style="min-height: inherit;">
+                                @if (!string.IsNullOrWhiteSpace(b.BadgeText))
                                 {
-                                    <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
-                                        @foreach (var cp in Model.ActiveCoupons)
-                                        {
-                                            <button type="button" class="btn btn-warning text-dark fw-bold px-3 py-2 rounded-pill shadow-sm" onclick="copyBannerCoupon('@cp.Code')" title="Bấm để sao chép mã giảm @cp.DiscountPercentage%">
-                                                🎟️ @cp.Code (-@cp.DiscountPercentage%)
-                                            </button>
-                                        }
+                                    <span class="badge bg-warning text-dark fs-6 mb-2 px-3 py-1 rounded-pill shadow-xs fw-semibold">
+                                        @b.BadgeText
+                                    </span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(b.Title))
+                                {
+                                    <h1 class="display-5 fw-bold mb-2 text-shadow" style="text-shadow: 0 2px 10px rgba(0,0,0,0.6);">
+                                        @b.Title
+                                    </h1>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(b.Subtitle))
+                                {
+                                    <p class="lead mb-3 text-white opacity-95 mx-auto" style="max-width: 680px; font-size: 1.1rem; text-shadow: 0 1px 5px rgba(0,0,0,0.5);">
+                                        @b.Subtitle
+                                    </p>
+                                }
+
+                                @if (b.ActionType == "COPY_COUPON")
+                                {
+                                    <div class="mb-2">
+                                        <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@couponCode')" title="Bấm để sao chép mã ưu đãi">
+                                            @couponButtonText
+                                        </button>
                                     </div>
                                 }
                                 else if (!string.IsNullOrWhiteSpace(b.ButtonText))
                                 {
-                                    <div class="mb-3">
-                                        <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@b.ActionValue')">
-                                            @b.ButtonText
-                                        </button>
+                                    <div class="mb-2">
+                                        @if (b.ActionType == "OPEN_AI_CHAT")
+                                        {
+                                            <button type="button" class="btn btn-light text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="openAiChatWithPrompt('@b.ActionValue')">
+                                                @b.ButtonText
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <a href="#san-pham" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow">
+                                                @b.ButtonText
+                                            </a>
+                                        }
                                     </div>
                                 }
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Banner dạng ảnh đã thiết kế sẵn chữ: Giữ ảnh nền sạch sẽ không bị phủ mờ -->
+                            @if (b.ActionType == "COPY_COUPON")
+                            {
+                                <div class="container py-3 text-center d-flex flex-column justify-content-end align-items-center" style="min-height: inherit;">
+                                    <div class="mb-2">
+                                        <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@couponCode')" title="Bấm để sao chép mã ưu đãi">
+                                            @couponButtonText
+                                        </button>
+                                    </div>
+                                </div>
                             }
                             else if (!string.IsNullOrWhiteSpace(b.ButtonText))
                             {
-                                <div class="mb-3">
-                                    @if (b.ActionType == "OPEN_AI_CHAT")
-                                    {
-                                        <button type="button" class="btn btn-light text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="openAiChatWithPrompt('@b.ActionValue')">
-                                            @b.ButtonText
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <a href="#san-pham" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow">
-                                            @b.ButtonText
-                                        </a>
-                                    }
+                                <div class="container py-3 text-center d-flex flex-column justify-content-end align-items-center" style="min-height: inherit;">
+                                    <div class="mb-2">
+                                        @if (b.ActionType == "OPEN_AI_CHAT")
+                                        {
+                                            <button type="button" class="btn btn-light text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="openAiChatWithPrompt('@b.ActionValue')">
+                                                @b.ButtonText
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <a href="#san-pham" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow">
+                                                @b.ButtonText
+                                            </a>
+                                        }
+                                    </div>
                                 </div>
                             }
-                        </div>
+                            else
+                            {
+                                <div style="min-height: inherit;"></div>
+                            }
+                        }
                     </div>
                 }
             </div>
@@ -118,13 +179,13 @@
     else
     {
         <!-- FALLBACK NẾU CHƯA CÓ BANNER -->
-        <div class="hue-hero text-white text-center py-5 mb-4 rounded-4 position-relative overflow-hidden" style="min-height: 380px;">
-            <div class="container py-4 position-relative" style="z-index: 2;">
-                <span class="badge bg-warning text-dark fs-6 mb-3 px-3 py-2 rounded-pill shadow-sm">
+        <div class="hue-hero text-white text-center py-4 mb-4 rounded-4 position-relative overflow-hidden d-flex flex-column justify-content-center align-items-center" style="min-height: 360px;">
+            <div class="container py-3 position-relative" style="z-index: 2;">
+                <span class="badge bg-warning text-dark fs-6 mb-2 px-3 py-1 rounded-pill shadow-sm">
                     🏮 Tinh hoa ẩm thực cố đô Huế
                 </span>
-                <h1 class="display-4 fw-bold mb-3">Đặc sản xứ Huế</h1>
-                <p class="lead mb-4 opacity-90 mx-auto" style="max-width: 650px;">
+                <h1 class="display-5 fw-bold mb-2">Đặc sản xứ Huế</h1>
+                <p class="lead mb-3 opacity-90 mx-auto" style="max-width: 650px;">
                     Mè xửng dẻo bùi, tôm chua đậm đà, trà cung đình thanh tao — chuẩn vị truyền thống triều Nguyễn giao tận nơi toàn quốc.
                 </p>
             </div>
