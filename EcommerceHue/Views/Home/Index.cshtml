@@ -9,21 +9,36 @@
      HERO BANNER CAROUSEL
      ============================================================ -->
 <style>
+    .hue-hero-carousel-wrapper,
+    .hue-hero-carousel-wrapper #heroBannerCarousel,
+    .hue-hero-carousel-wrapper .carousel-inner,
     .hue-hero-carousel-wrapper .carousel-item {
-        min-height: 380px;
+        height: 380px !important;
+        min-height: 380px !important;
+    }
+    .hue-hero-carousel-wrapper .carousel-item {
         background-position: center center !important;
         background-size: cover !important;
         background-repeat: no-repeat !important;
     }
+    .hue-hero-carousel-wrapper .hue-slide-content {
+        height: 380px !important;
+        min-height: 380px !important;
+    }
     @@media (max-width: 768px) {
-        .hue-hero-carousel-wrapper .carousel-item {
+        .hue-hero-carousel-wrapper,
+        .hue-hero-carousel-wrapper #heroBannerCarousel,
+        .hue-hero-carousel-wrapper .carousel-inner,
+        .hue-hero-carousel-wrapper .carousel-item,
+        .hue-hero-carousel-wrapper .hue-slide-content {
+            height: 260px !important;
             min-height: 260px !important;
         }
         .hue-hero-carousel-wrapper h1 {
-            font-size: 1.6rem !important;
+            font-size: 1.5rem !important;
         }
         .hue-hero-carousel-wrapper p.lead {
-            font-size: 0.95rem !important;
+            font-size: 0.9rem !important;
         }
     }
 </style>
@@ -59,22 +74,26 @@
                 @for (int i = 0; i < bannerList.Count; i++)
                 {
                     var b = bannerList[i];
-                    var hasText = !string.IsNullOrWhiteSpace(b.Title) || !string.IsNullOrWhiteSpace(b.Subtitle) || !string.IsNullOrWhiteSpace(b.BadgeText);
-                    
-                    // Gradient nền: chỉ áp dụng khi có chữ để tạo độ tương phản vùng trung tâm; nếu không có chữ thì giữ ảnh nền nguyên bản sạch sẽ
+                    // Chỉ xem là có chữ khi Admin có nhập Title hoặc Subtitle
+                    var hasText = !string.IsNullOrWhiteSpace(b.Title) || !string.IsNullOrWhiteSpace(b.Subtitle);
+
+                    // Gradient nền: chỉ áp dụng khi có chữ để tạo tương phản; nếu không có chữ thì để ảnh nền nguyên bản sạch sẽ 100%
                     var bgStyle = hasText
-                        ? $"background: linear-gradient(135deg, rgba(20, 15, 10, 0.45) 0%, rgba(0, 0, 0, 0.35) 50%, rgba(20, 15, 10, 0.50) 100%), url('{b.ImageUrl}') center/cover no-repeat;"
-                        : $"background: url('{b.ImageUrl}') center/cover no-repeat;";
+                        ? $"background: linear-gradient(135deg, rgba(20, 15, 10, 0.40) 0%, rgba(0, 0, 0, 0.30) 50%, rgba(20, 15, 10, 0.45) 100%), url('{b.ImageUrl}') center center / cover no-repeat;"
+                        : $"background: url('{b.ImageUrl}') center center / cover no-repeat;";
 
-                    var couponCode = !string.IsNullOrWhiteSpace(b.ActionValue) ? b.ActionValue.Trim() : "HUELOVE20";
-                    var matchedCoupon = Model.ActiveCoupons?.FirstOrDefault(c => c.Code.Equals(couponCode, StringComparison.OrdinalIgnoreCase));
+                    var hasCoupon = b.ActionType == "COPY_COUPON" && !string.IsNullOrWhiteSpace(b.ActionValue);
+                    var couponCode = hasCoupon ? b.ActionValue!.Trim() : "";
+                    var matchedCoupon = hasCoupon ? Model.ActiveCoupons?.FirstOrDefault(c => c.Code.Equals(couponCode, StringComparison.OrdinalIgnoreCase)) : null;
                     var discountText = matchedCoupon != null ? $" (-{matchedCoupon.DiscountPercentage}%)" : "";
-                    var couponButtonText = !string.IsNullOrWhiteSpace(b.ButtonText) ? b.ButtonText : $"🎟️ Sao chép mã {couponCode}{discountText}";
+                    var couponButtonText = hasCoupon
+                        ? (!string.IsNullOrWhiteSpace(b.ButtonText) ? b.ButtonText : $"🎟️ Sao chép mã {couponCode}{discountText}")
+                        : "";
 
-                    <div class="carousel-item @(i == 0 ? "active" : "")" style="@bgStyle">
+                    <div class="carousel-item @(i == 0 ? "active" : "")" style="height: 380px; min-height: 380px; @bgStyle">
                         @if (hasText)
                         {
-                            <div class="container py-4 text-white text-center d-flex flex-column justify-content-center align-items-center" style="min-height: inherit;">
+                            <div class="container hue-slide-content py-3 text-white text-center d-flex flex-column justify-content-center align-items-center">
                                 @if (!string.IsNullOrWhiteSpace(b.BadgeText))
                                 {
                                     <span class="badge bg-warning text-dark fs-6 mb-2 px-3 py-1 rounded-pill shadow-xs fw-semibold">
@@ -94,7 +113,7 @@
                                     </p>
                                 }
 
-                                @if (b.ActionType == "COPY_COUPON")
+                                @if (hasCoupon)
                                 {
                                     <div class="mb-2">
                                         <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@couponCode')" title="Bấm để sao chép mã ưu đãi">
@@ -123,20 +142,18 @@
                         }
                         else
                         {
-                            <!-- Banner dạng ảnh đã thiết kế sẵn chữ: Giữ ảnh nền sạch sẽ không bị phủ mờ -->
-                            @if (b.ActionType == "COPY_COUPON")
-                            {
-                                <div class="container py-3 text-center d-flex flex-column justify-content-end align-items-center" style="min-height: inherit;">
+                            <!-- Banner dạng ảnh đã thiết kế sẵn chữ: Giữ ảnh nền sạch sẽ 100%, không phủ lớp tối hay chữ đè lên -->
+                            <div class="container hue-slide-content pb-4 text-center d-flex flex-column justify-content-end align-items-center">
+                                @if (hasCoupon)
+                                {
                                     <div class="mb-2">
                                         <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@couponCode')" title="Bấm để sao chép mã ưu đãi">
                                             @couponButtonText
                                         </button>
                                     </div>
-                                </div>
-                            }
-                            else if (!string.IsNullOrWhiteSpace(b.ButtonText))
-                            {
-                                <div class="container py-3 text-center d-flex flex-column justify-content-end align-items-center" style="min-height: inherit;">
+                                }
+                                else if (!string.IsNullOrWhiteSpace(b.ButtonText))
+                                {
                                     <div class="mb-2">
                                         @if (b.ActionType == "OPEN_AI_CHAT")
                                         {
@@ -151,12 +168,8 @@
                                             </a>
                                         }
                                     </div>
-                                </div>
-                            }
-                            else
-                            {
-                                <div style="min-height: inherit;"></div>
-                            }
+                                }
+                            </div>
                         }
                     </div>
                 }
@@ -179,7 +192,7 @@
     else
     {
         <!-- FALLBACK NẾU CHƯA CÓ BANNER -->
-        <div class="hue-hero text-white text-center py-4 mb-4 rounded-4 position-relative overflow-hidden d-flex flex-column justify-content-center align-items-center" style="min-height: 360px;">
+        <div class="hue-hero text-white text-center py-4 mb-4 rounded-4 position-relative overflow-hidden d-flex flex-column justify-content-center align-items-center" style="height: 380px; min-height: 380px;">
             <div class="container py-3 position-relative" style="z-index: 2;">
                 <span class="badge bg-warning text-dark fs-6 mb-2 px-3 py-1 rounded-pill shadow-sm">
                     🏮 Tinh hoa ẩm thực cố đô Huế
