@@ -8,6 +8,9 @@ public sealed class HomeIndexViewModel
     /// <summary>Danh sách Banner quảng bá động trên trang chủ</summary>
     public IEnumerable<Banner> Banners { get; set; } = [];
 
+    /// <summary>Danh sách các mã giảm giá đang hoạt động để hiển thị trên Banner Khuyến mãi</summary>
+    public IEnumerable<Coupon> ActiveCoupons { get; set; } = [];
+
     /// <summary>Danh sách sản phẩm sau khi lọc</summary>
     public IEnumerable<Product> Products { get; set; } = [];
 

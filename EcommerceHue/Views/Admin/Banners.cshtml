@@ -1,8 +1,11 @@
 @model IEnumerable<EcommerceHue.Models.Banner>
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
-    ViewData["Title"] = "Quản Lý Banner Quảng Bá";
+    ViewData["Title"] = "Quản lý Banner Trang chủ";
     var bannerList = Model?.ToList() ?? new List<EcommerceHue.Models.Banner>();
+    var totalBanners = bannerList.Count;
+    var activeBanners = bannerList.Count(b => b.IsActive);
+    var hiddenBanners = bannerList.Count(b => !b.IsActive);
 }
 
 <!-- NHÚNG BOOTSTRAP ICONS -->
@@ -13,10 +16,10 @@
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <h3 class="fw-bold text-dark mb-1" style="font-size: 1.5rem; font-weight: 800; color: #2c1810 !important;">
-                <span class="me-2">🖼️</span>QUẢN LÝ BANNER QUẢNG BÁ TRANG CHỦ
+                <span class="me-2">🖼️</span>QUẢN LÝ BANNER TRANG CHỦ
             </h3>
             <p class="text-muted small mb-0" style="font-size: 0.875rem;">
-                Tùy biến Hero Banner Carousel, thông điệp ưu đãi và nút kêu gọi hành động (No-Code Banner Management).
+                Điều chỉnh hình ảnh, thông điệp quảng bá và nút hành động hiển thị trên trang chủ.
             </p>
         </div>
 
@@ -57,6 +60,73 @@
             <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
+
+    <!-- 4 THẺ THỐNG KÊ KPI BANNER (MÀU ĐẬM, BO GÓC 12px, ĐỔ BÓNG NHẸ) -->
+    <div class="row g-3 mb-4">
+        <!-- THẺ 1: TỔNG SỐ BANNER (TÍM / XANH DƯƠNG) -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">🖼️ TỔNG SỐ BANNER</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@totalBanners</h2>
+                            <div class="small opacity-75">Tất cả slide đã cấu hình</div>
+                        </div>
+                        <div class="fs-1 opacity-50">🗂️</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THẺ 2: ĐANG HIỂN THỊ (XANH LÁ) -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #198754 0%, #146c43 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">✅ ĐANG HIỂN THỊ</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@activeBanners</h2>
+                            <div class="small opacity-75">Đang bật trên trang chủ</div>
+                        </div>
+                        <div class="fs-1 opacity-50">✨</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THẺ 3: ĐANG TẠM ẨN (VÀNG CAM) -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">⏸️ ĐANG TẠM ẨN</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@hiddenBanners</h2>
+                            <div class="small opacity-75">Đang tắt kích hoạt</div>
+                        </div>
+                        <div class="fs-1 opacity-50">👁️‍🗨️</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THẺ 4: CHẾ ĐỘ TRÌNH CHIẾU (XANH NGỌC) -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #0d9488 0%, #115e59 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">⏱️ CHẾ ĐỘ TRÌNH CHIẾU</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white" style="font-size: 1.45rem;">Tự động 5s / Slide</h2>
+                            <div class="small opacity-75">Carousel trang chủ</div>
+                        </div>
+                        <div class="fs-1 opacity-50">🔄</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- BẢNG DANH SÁCH BANNER -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">

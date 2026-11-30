@@ -6,7 +6,7 @@
 }
 
 <!-- ============================================================
-     HERO BANNER CAROUSEL & THANH TÌM KIẾM CỐ ĐỊNH NỔI BẬT
+     HERO BANNER CAROUSEL
      ============================================================ -->
 <section class="hue-hero-carousel-wrapper position-relative mb-4">
     @{
@@ -19,7 +19,7 @@
             <!-- Indicators (Chấm tròn chỉ báo) -->
             @if (bannerList.Count > 1)
             {
-                <div class="carousel-indicators mb-5 pb-2" style="z-index: 4;">
+                <div class="carousel-indicators mb-3" style="z-index: 4;">
                     @for (int i = 0; i < bannerList.Count; i++)
                     {
                         <button type="button"
@@ -40,7 +40,7 @@
                 {
                     var b = bannerList[i];
                     <div class="carousel-item @(i == 0 ? "active" : "")" style="min-height: 400px; background: linear-gradient(135deg, rgba(146, 64, 14, 0.78) 0%, rgba(180, 83, 9, 0.72) 50%, rgba(120, 53, 15, 0.82) 100%), url('@b.ImageUrl') center/cover no-repeat;">
-                        <div class="container py-5 text-white text-center d-flex flex-column justify-content-center align-items-center" style="min-height: 400px; padding-bottom: 70px !important;">
+                        <div class="container py-5 text-white text-center d-flex flex-column justify-content-center align-items-center" style="min-height: 400px;">
                             @if (!string.IsNullOrWhiteSpace(b.BadgeText))
                             {
                                 <span class="badge bg-warning text-dark fs-6 mb-3 px-3 py-2 rounded-pill shadow-xs fw-semibold">
@@ -57,18 +57,34 @@
                                 </p>
                             }
 
-                            @if (!string.IsNullOrWhiteSpace(b.ButtonText))
+                            @if (b.ActionType == "COPY_COUPON")
+                            {
+                                @if (Model.ActiveCoupons != null && Model.ActiveCoupons.Any())
+                                {
+                                    <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+                                        @foreach (var cp in Model.ActiveCoupons)
+                                        {
+                                            <button type="button" class="btn btn-warning text-dark fw-bold px-3 py-2 rounded-pill shadow-sm" onclick="copyBannerCoupon('@cp.Code')" title="Bấm để sao chép mã giảm @cp.DiscountPercentage%">
+                                                🎟️ @cp.Code (-@cp.DiscountPercentage%)
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(b.ButtonText))
+                                {
+                                    <div class="mb-3">
+                                        <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@b.ActionValue')">
+                                            @b.ButtonText
+                                        </button>
+                                    </div>
+                                }
+                            }
+                            else if (!string.IsNullOrWhiteSpace(b.ButtonText))
                             {
                                 <div class="mb-3">
                                     @if (b.ActionType == "OPEN_AI_CHAT")
                                     {
                                         <button type="button" class="btn btn-light text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="openAiChatWithPrompt('@b.ActionValue')">
-                                            @b.ButtonText
-                                        </button>
-                                    }
-                                    else if (b.ActionType == "COPY_COUPON")
-                                    {
-                                        <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@b.ActionValue')">
                                             @b.ButtonText
                                         </button>
                                     }
@@ -114,90 +130,42 @@
             </div>
         </div>
     }
-
-    <!-- THANH TÌM KIẾM NỔI BẬT NẰM CỐ ĐỊNH Ở PHẦN DƯỚI CỦA KHỐI HERO -->
-    <div class="row justify-content-center position-relative" style="z-index: 10; margin-top: -32px;">
-        <div class="col-lg-8 col-md-10 px-3">
-            <form asp-controller="Home" asp-action="Index" method="get" class="hue-search-banner">
-                @if (Model.SelectedCategoryId.HasValue)
-                {
-                    <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
-                }
-                <div class="input-group input-group-lg shadow-lg rounded-pill overflow-hidden bg-white p-1 border border-2 border-warning-subtle">
-                    <span class="input-group-text bg-transparent border-0 ps-3 text-warning fs-5">
-                        🔍
-                    </span>
-                    <input type="text"
-                           name="searchString"
-                           value="@Model.SearchString"
-                           class="form-control border-0 shadow-none px-2 fs-6 text-dark"
-                           placeholder="Tìm mè xửng, tôm chua, trà cung đình..."
-                           aria-label="Tìm kiếm sản phẩm" />
-                    @if (!string.IsNullOrWhiteSpace(Model.SearchString))
-                    {
-                        <a asp-action="Index"
-                           asp-route-categoryId="@Model.SelectedCategoryId"
-                           class="btn bg-transparent border-0 text-muted d-flex align-items-center px-2"
-                           title="Xóa từ khóa">
-                            ✖
-                        </a>
-                    }
-                    <button class="btn btn-warning fw-bold px-4 rounded-pill hue-btn-search text-dark" type="submit">
-                        Tìm kiếm
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 </section>
 
 <!-- ============================================================
-     DẢI 4 CAM KẾT DỊCH VỤ (TRUST BADGES)
+     THANH TÌM KIẾM THÔNG MINH ĐỘC LẬP (Thay thế vị trí 4 cột cam kết)
      ============================================================ -->
-<div class="row g-3 mb-4 text-center">
-    <div class="col-lg-3 col-6">
-        <div class="card h-100 border-0 bg-white rounded-4 shadow-sm p-3">
-            <div class="d-flex align-items-center gap-2">
-                <div class="fs-2 text-warning">🏮</div>
-                <div class="text-start">
-                    <h6 class="fw-bold mb-0 text-dark small">Chuẩn Gốc Xứ Huế</h6>
-                    <small class="text-muted" style="font-size: 0.78rem;">100% hương vị cố đô truyền thống</small>
-                </div>
+<div class="row justify-content-center mb-4">
+    <div class="col-lg-8 col-md-10">
+        <form asp-controller="Home" asp-action="Index" method="get" class="hue-search-standalone">
+            @if (Model.SelectedCategoryId.HasValue)
+            {
+                <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
+            }
+            <div class="input-group input-group-lg shadow-sm rounded-pill overflow-hidden bg-white p-1 border border-2 border-warning-subtle">
+                <span class="input-group-text bg-transparent border-0 ps-3 text-warning fs-5">
+                    🔍
+                </span>
+                <input type="text"
+                       name="searchString"
+                       value="@Model.SearchString"
+                       class="form-control border-0 shadow-none px-2 fs-6 text-dark"
+                       placeholder="Tìm mè xửng, tôm chua, trà cung đình..."
+                       aria-label="Tìm kiếm sản phẩm" />
+                @if (!string.IsNullOrWhiteSpace(Model.SearchString))
+                {
+                    <a asp-action="Index"
+                       asp-route-categoryId="@Model.SelectedCategoryId"
+                       class="btn bg-transparent border-0 text-muted d-flex align-items-center px-2"
+                       title="Xóa từ khóa">
+                        ✖
+                    </a>
+                }
+                <button class="btn btn-warning fw-bold px-4 rounded-pill hue-btn-search text-dark" type="submit">
+                    Tìm kiếm
+                </button>
             </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-6">
-        <div class="card h-100 border-0 bg-white rounded-4 shadow-sm p-3">
-            <div class="d-flex align-items-center gap-2">
-                <div class="fs-2 text-success">⏳</div>
-                <div class="text-start">
-                    <h6 class="fw-bold mb-0 text-dark small">Hạn Dùng Luôn Mới</h6>
-                    <small class="text-muted" style="font-size: 0.78rem;">Đóng gói mới mỗi ngày, date xa</small>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-6">
-        <div class="card h-100 border-0 bg-white rounded-4 shadow-sm p-3">
-            <div class="d-flex align-items-center gap-2">
-                <div class="fs-2 text-primary">🚚</div>
-                <div class="text-start">
-                    <h6 class="fw-bold mb-0 text-dark small">Giao Toàn Quốc COD</h6>
-                    <small class="text-muted" style="font-size: 0.78rem;">Được kiểm tra hàng trước khi nhận</small>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-3 col-6">
-        <div class="card h-100 border-0 bg-white rounded-4 shadow-sm p-3">
-            <div class="d-flex align-items-center gap-2">
-                <div class="fs-2 text-purple" style="color: #7e22ce;">🤖</div>
-                <div class="text-start">
-                    <h6 class="fw-bold mb-0 text-dark small">Trợ Lý AI 24/7</h6>
-                    <small class="text-muted" style="font-size: 0.78rem;">Tư vấn vị ngon &amp; tra cứu đơn tự động</small>
-                </div>
-            </div>
-        </div>
+        </form>
     </div>
 </div>
 
@@ -664,7 +632,7 @@ function copyBannerCoupon(code) {
     if (!code) code = 'HUELOVE20';
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).then(() => {
-            showToast(`🎉 Đã sao chép mã ưu đãi <strong>${code}</strong>! Dán mã tại bước thanh toán để giảm ngay.`, 'success');
+            showToast(`Đã sao chép mã [${code}]!`, 'success');
         }).catch(() => {
             prompt('Mã ưu đãi của bạn:', code);
         });

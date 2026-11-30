@@ -67,6 +67,15 @@ public class HomeController(
             .ThenBy(b => b.Id)
             .ToListAsync();
 
+        // 1.2. Lấy danh sách các mã giảm giá đang kích hoạt, còn hạn sử dụng và còn lượt dùng
+        var nowUtc = DateTime.UtcNow;
+        var activeCoupons = await context.Coupons
+            .AsNoTracking()
+            .Where(c => c.IsActive && c.EndDate >= nowUtc && (c.UsageLimit <= 0 || c.UsedCount < c.UsageLimit))
+            .OrderByDescending(c => c.DiscountPercentage)
+            .ThenBy(c => c.Id)
+            .ToListAsync();
+
         // 2. Thống kê số lượng sản phẩm theo từng danh mục đang kích hoạt
         var categoryCounts = await context.Products
             .AsNoTracking()
@@ -205,6 +214,7 @@ public class HomeController(
         var viewModel = new HomeIndexViewModel
         {
             Banners                = banners,
+            ActiveCoupons          = activeCoupons,
             Products               = products,
             Categories             = categories,
             CategoryProductCounts  = categoryCounts,
