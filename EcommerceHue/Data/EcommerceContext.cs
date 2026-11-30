@@ -67,10 +67,12 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
                   .HasMaxLength(255);
 
             entity.Property(c => c.DisplayOrder)
-                  .HasDefaultValue(0);
+                  .HasDefaultValue(0)
+                  .ValueGeneratedNever();
 
             entity.Property(c => c.IsActive)
-                  .HasDefaultValue(true);
+                  .HasDefaultValue(true)
+                  .ValueGeneratedNever();
 
             // Đánh index để tìm kiếm theo tên nhanh hơn
             entity.HasIndex(c => c.Name)

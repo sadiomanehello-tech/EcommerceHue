@@ -224,6 +224,7 @@ using (var scope = app.Services.CreateScope())
     {
         // Thực thi cấu trúc bảng và hạt giống dữ liệu trực tiếp trong luồng khởi động
         await SeedData.Initialize(services);
+        await context.Database.ExecuteSqlRawAsync("UPDATE Categories SET IsActive = 1 WHERE IsActive IS NULL;");
         Console.WriteLine("=== [SYSTEM PRODUCTION] Đồng bộ hạt giống SQLite thành công! ===");
     }
     catch (Exception ex)
