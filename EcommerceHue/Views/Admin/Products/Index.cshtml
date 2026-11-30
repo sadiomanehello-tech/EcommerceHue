@@ -279,7 +279,7 @@
 <div class="modal fade" id="createProductModal" tabindex="-1" aria-labelledby="createProductModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
-      <form asp-action="CreateProduct" method="post">
+      <form asp-action="CreateProduct" method="post" enctype="multipart/form-data">
         @Html.AntiForgeryToken()
         <div class="modal-header bg-primary text-white py-3">
           <h5 class="modal-title fw-bold" id="createProductModalLabel">
@@ -346,7 +346,23 @@
 
             <div class="col-12">
               <label class="form-label fw-semibold">Đường dẫn hình ảnh (URL)</label>
-              <input type="url" name="ImageUrl" class="form-control" placeholder="https://images.unsplash.com/..." />
+              <input type="text" name="ImageUrl" id="createProductImage" class="form-control" placeholder="https://images.unsplash.com/... hoặc link ảnh bất kỳ" oninput="checkBlobUrl(this, 'createProductBlobAlert', 'createProductImageFile')" />
+              <div id="createProductBlobAlert" class="text-danger small mt-1 fw-semibold" style="display: none;">
+                ⚠️ Bạn đang dán link tạm của trình duyệt (<code>blob:...</code>). Vui lòng nhấp chuột phải vào ảnh -> "Lưu hình ảnh thành..." về máy tính, sau đó chọn tệp tại ô bên dưới để tải lên hệ thống!
+              </div>
+              <div class="mt-2 p-2 bg-light rounded-3 border border-dashed">
+                <label class="form-label small fw-bold text-primary mb-1 d-flex align-items-center">
+                  <i class="bi bi-cloud-arrow-up-fill me-1 fs-6"></i> 📤 Hoặc tải ảnh trực tiếp từ máy tính (ChatGPT, Gemini, Canva...)
+                </label>
+                <input type="file" name="imageFile" id="createProductImageFile" class="form-control form-control-sm" accept="image/png,image/jpeg,image/jpg,image/webp" onchange="previewSelectedFile(this, 'createProductFilePreview', 'createProductFilePreviewImg')" />
+                <div class="form-text text-muted" style="font-size: 0.75rem;">
+                  Tự động tải lên Supabase Storage mây vĩnh viễn (hỗ trợ .jpg, .jpeg, .png, .webp &le; 5MB).
+                </div>
+                <div id="createProductFilePreview" class="mt-2 text-center" style="display: none;">
+                  <img id="createProductFilePreviewImg" src="" alt="Xem trước ảnh tải lên" class="rounded-3 border shadow-xs" style="max-height: 120px; max-width: 100%; object-fit: contain;" />
+                  <div class="small text-success mt-1 fw-semibold">✅ Tệp đã sẵn sàng tải lên đám mây</div>
+                </div>
+              </div>
             </div>
 
             <div class="col-12">
@@ -405,7 +421,7 @@
 <div class="modal fade" id="editProductModal" tabindex="-1" aria-labelledby="editProductModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
-      <form id="editProductForm" asp-action="EditProduct" method="post">
+      <form id="editProductForm" asp-action="EditProduct" method="post" enctype="multipart/form-data">
         @Html.AntiForgeryToken()
         <input type="hidden" name="id" id="editProductId" />
         <div class="modal-header bg-dark text-white py-3">
@@ -472,11 +488,27 @@
             <div class="col-12">
               <label class="form-label fw-semibold">Đường dẫn hình ảnh (URL)</label>
               <div class="input-group">
-                <input type="text" name="imageUrl" id="editProductImage" class="form-control" placeholder="https://unsplash.com/photos/..." />
+                <input type="text" name="imageUrl" id="editProductImage" class="form-control" placeholder="https://unsplash.com/photos/... hoặc link ảnh bất kỳ" oninput="checkBlobUrl(this, 'editProductBlobAlert', 'editProductImageFile')" />
                 <button type="button" class="btn btn-outline-secondary" id="btnPreviewImage">Xem trước ảnh</button>
+              </div>
+              <div id="editProductBlobAlert" class="text-danger small mt-1 fw-semibold" style="display: none;">
+                ⚠️ Bạn đang dán link tạm của trình duyệt (<code>blob:...</code>). Vui lòng nhấp chuột phải vào ảnh -> "Lưu hình ảnh thành..." về máy tính, sau đó chọn tệp tại ô bên dưới để tải lên hệ thống!
               </div>
               <div class="form-text small text-muted">
                 💡 Hỗ trợ dán link Unsplash dạng web <code>https://unsplash.com/photos/...</code>, hệ thống sẽ tự động trích xuất mã ID và chuyển thành link tải trực tiếp.
+              </div>
+              <div class="mt-2 p-2 bg-light rounded-3 border border-dashed">
+                <label class="form-label small fw-bold text-primary mb-1 d-flex align-items-center">
+                  <i class="bi bi-cloud-arrow-up-fill me-1 fs-6"></i> 📤 Hoặc tải ảnh trực tiếp từ máy tính (ChatGPT, Gemini, Canva...)
+                </label>
+                <input type="file" name="imageFile" id="editProductImageFile" class="form-control form-control-sm" accept="image/png,image/jpeg,image/jpg,image/webp" onchange="previewSelectedFile(this, 'editProductFilePreview', 'editProductFilePreviewImg')" />
+                <div class="form-text text-muted" style="font-size: 0.75rem;">
+                  Tự động tải lên Supabase Storage mây vĩnh viễn (hỗ trợ .jpg, .jpeg, .png, .webp &le; 5MB). Khi chọn tệp mới, hệ thống sẽ ưu tiên tệp tải lên này.
+                </div>
+                <div id="editProductFilePreview" class="mt-2 text-center" style="display: none;">
+                  <img id="editProductFilePreviewImg" src="" alt="Xem trước ảnh tải lên" class="rounded-3 border shadow-xs" style="max-height: 120px; max-width: 100%; object-fit: contain;" />
+                  <div class="small text-success mt-1 fw-semibold">✅ Ảnh mới từ máy tính đã sẵn sàng tải lên</div>
+                </div>
               </div>
               <div class="mt-2 text-center" id="imagePreviewContainer" style="display: none;">
                 <img id="imagePreview" src="" alt="Xem trước" class="rounded-3 border shadow-xs" style="max-height: 140px; max-width: 100%; object-fit: contain;" onerror="this.src='/images/placeholder.jpg'" />
@@ -613,6 +645,48 @@
 
 <!-- 4. JAVASCRIPT AJAX ĐIỀU KHIỂN MỞ POP-UP VÀ LƯU NGẦM -->
 <script>
+    // Kiểm tra và cảnh báo nếu người dùng dán link tạm blob:...
+    function checkBlobUrl(inputEl, alertId, fileInputId) {
+        if (!inputEl) return;
+        const val = (inputEl.value || '').trim();
+        const alertEl = document.getElementById(alertId);
+        if (val.toLowerCase().startsWith('blob:')) {
+            if (alertEl) alertEl.style.display = 'block';
+            const fileInput = document.getElementById(fileInputId);
+            if (fileInput) fileInput.focus();
+        } else {
+            if (alertEl) alertEl.style.display = 'none';
+        }
+    }
+
+    // Xem trước ảnh khi người dùng chọn file từ máy tính
+    function previewSelectedFile(inputEl, previewContainerId, previewImgId) {
+        if (!inputEl || !inputEl.files || inputEl.files.length === 0) {
+            const container = document.getElementById(previewContainerId);
+            if (container) container.style.display = 'none';
+            return;
+        }
+        const file = inputEl.files[0];
+        if (file.size > 5 * 1024 * 1024) {
+            alert('⚠️ Tệp ảnh vượt quá dung lượng tối đa 5MB! Vui lòng chọn ảnh nhẹ hơn.');
+            inputEl.value = '';
+            const container = document.getElementById(previewContainerId);
+            if (container) container.style.display = 'none';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = document.getElementById(previewImgId);
+            const container = document.getElementById(previewContainerId);
+            if (img && container) {
+                img.src = e.target.result;
+                container.style.display = 'block';
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         // =========================================================================
         // 1. POP-UP ĐIỀU CHỈNH TỒN KHO NHANH (QUICK RESTOCK)
@@ -752,8 +826,14 @@
                 const elUse = document.getElementById('editProductUsage');
                 if (elUse) elUse.value = usage;
 
-                // Cập nhật ảnh preview nếu có
+                // Cập nhật ảnh preview nếu có và reset file upload
                 updateImagePreview(image);
+                const fileInput = document.getElementById('editProductImageFile');
+                if (fileInput) fileInput.value = '';
+                const filePreview = document.getElementById('editProductFilePreview');
+                if (filePreview) filePreview.style.display = 'none';
+                const blobAlert = document.getElementById('editProductBlobAlert');
+                if (blobAlert) blobAlert.style.display = 'none';
 
                 if (editModalInstance) {
                     editModalInstance.show();
@@ -796,6 +876,18 @@
         if (editImgInput) {
             editImgInput.addEventListener('blur', function() {
                 updateImagePreview(this.value);
+            });
+        }
+
+        const createModalEl = document.getElementById('createProductModal');
+        if (createModalEl) {
+            createModalEl.addEventListener('show.bs.modal', function () {
+                const fileInput = document.getElementById('createProductImageFile');
+                if (fileInput) fileInput.value = '';
+                const filePreview = document.getElementById('createProductFilePreview');
+                if (filePreview) filePreview.style.display = 'none';
+                const blobAlert = document.getElementById('createProductBlobAlert');
+                if (blobAlert) blobAlert.style.display = 'none';
             });
         }
 

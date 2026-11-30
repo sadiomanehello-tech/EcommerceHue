@@ -1031,12 +1031,32 @@ namespace EcommerceHue.Controllers
 
         [HttpPost("/Admin/Products/Create")]
         [HttpPost("/Admin/CreateProduct")]
-        public async Task<IActionResult> CreateProduct(Product product, string? newCategoryName)
+        public async Task<IActionResult> CreateProduct(Product product, string? newCategoryName, IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return StatusCode(403);
 
             try
             {
+                // 1. Ưu tiên upload tệp ảnh trực tiếp từ máy tính lên Supabase Storage
+                if (imageFile != null && imageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(imageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        product.ImageUrl = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+                {
+                    var trimmedUrl = product.ImageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["AdminError"] = "⚠️ Đường dẫn ảnh dạng 'blob:' là liên kết tạm của trình duyệt và không thể hiển thị trên gian hàng. Vui lòng lưu ảnh về máy tính rồi sử dụng nút 'Tải ảnh trực tiếp từ máy tính' bên dưới để tải lên hệ thống!";
+                        return RedirectToAction(nameof(Products));
+                    }
+                    product.ImageUrl = NormalizeImageUrl(trimmedUrl);
+                }
+
                 // Nếu Admin nhập tên danh mục mới ngay tại form
                 if (!string.IsNullOrWhiteSpace(newCategoryName))
                 {
@@ -1064,8 +1084,6 @@ namespace EcommerceHue.Controllers
                     }
                 }
 
-                // Tự động chuẩn hóa đường dẫn ảnh Unsplash
-                product.ImageUrl = NormalizeImageUrl(product.ImageUrl);
                 product.IngredientsOrMaterials = string.IsNullOrWhiteSpace(product.IngredientsOrMaterials) ? null : product.IngredientsOrMaterials.Trim();
                 product.PackagingSpecs = string.IsNullOrWhiteSpace(product.PackagingSpecs) ? null : product.PackagingSpecs.Trim();
                 product.UsageAndStorage = string.IsNullOrWhiteSpace(product.UsageAndStorage) ? null : product.UsageAndStorage.Trim();
@@ -1107,7 +1125,8 @@ namespace EcommerceHue.Controllers
             string? newCategoryName,
             string? ingredientsOrMaterials,
             string? packagingSpecs,
-            string? usageAndStorage)
+            string? usageAndStorage,
+            IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return StatusCode(403);
 
@@ -1122,6 +1141,35 @@ namespace EcommerceHue.Controllers
                     }
                     TempData["AdminError"] = "Không tìm thấy sản phẩm.";
                     return RedirectToAction(nameof(Products));
+                }
+
+                // 1. Ưu tiên upload tệp ảnh trực tiếp từ máy tính lên Supabase Storage
+                if (imageFile != null && imageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(imageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        product.ImageUrl = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(imageUrl))
+                {
+                    var trimmedUrl = imageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var errMsg = "⚠️ Đường dẫn ảnh dạng 'blob:' là liên kết tạm của trình duyệt và không thể hiển thị trên gian hàng. Vui lòng lưu ảnh về máy tính rồi sử dụng nút 'Tải ảnh trực tiếp từ máy tính' bên dưới!";
+                        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                        {
+                            return Json(new { success = false, message = errMsg });
+                        }
+                        TempData["AdminError"] = errMsg;
+                        return RedirectToAction(nameof(Products));
+                    }
+                    product.ImageUrl = NormalizeImageUrl(trimmedUrl);
+                }
+                else
+                {
+                    product.ImageUrl = NormalizeImageUrl(imageUrl);
                 }
 
                 // Nếu Admin nhập tên danh mục mới khi sửa
@@ -1156,8 +1204,6 @@ namespace EcommerceHue.Controllers
                 product.Price = price;
                 product.StockQuantity = Math.Max(0, stockQuantity);
                 product.CategoryId = categoryId;
-                // Chuẩn hóa link ảnh Unsplash khi chỉnh sửa
-                product.ImageUrl = NormalizeImageUrl(imageUrl);
                 product.IngredientsOrMaterials = string.IsNullOrWhiteSpace(ingredientsOrMaterials) ? null : ingredientsOrMaterials.Trim();
                 product.PackagingSpecs = string.IsNullOrWhiteSpace(packagingSpecs) ? null : packagingSpecs.Trim();
                 product.UsageAndStorage = string.IsNullOrWhiteSpace(usageAndStorage) ? null : usageAndStorage.Trim();
@@ -1425,19 +1471,38 @@ namespace EcommerceHue.Controllers
         /// Tạo mới Banner quảng bá
         /// </summary>
         [HttpPost("/Admin/Banners/Create")]
-        public async Task<IActionResult> CreateBanner(Banner banner)
+        public async Task<IActionResult> CreateBanner(Banner banner, IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return DenyOrLogin();
 
-            if (string.IsNullOrWhiteSpace(banner.Title) || string.IsNullOrWhiteSpace(banner.ImageUrl))
-            {
-                TempData["AdminError"] = "Vui lòng nhập đầy đủ Tiêu đề và Đường dẫn ảnh nền.";
-                return RedirectToAction(nameof(Banners));
-            }
-
             try
             {
-                banner.ImageUrl = NormalizeImageUrl(banner.ImageUrl) ?? banner.ImageUrl.Trim();
+                // 1. Ưu tiên upload tệp ảnh trực tiếp từ máy tính lên Supabase Storage
+                if (imageFile != null && imageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(imageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        banner.ImageUrl = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(banner.ImageUrl))
+                {
+                    var trimmedUrl = banner.ImageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["AdminError"] = "⚠️ Đường dẫn ảnh dạng 'blob:' là liên kết tạm của trình duyệt. Vui lòng tải ảnh về máy và sử dụng nút 'Tải ảnh trực tiếp từ máy tính' bên dưới để tải lên hệ thống!";
+                        return RedirectToAction(nameof(Banners));
+                    }
+                    banner.ImageUrl = NormalizeImageUrl(trimmedUrl) ?? trimmedUrl;
+                }
+
+                if (string.IsNullOrWhiteSpace(banner.Title) || string.IsNullOrWhiteSpace(banner.ImageUrl))
+                {
+                    TempData["AdminError"] = "Vui lòng nhập đầy đủ Tiêu đề và Đường dẫn ảnh nền (hoặc chọn tệp ảnh tải lên).";
+                    return RedirectToAction(nameof(Banners));
+                }
+
                 banner.Title = banner.Title.Trim();
                 banner.BadgeText = string.IsNullOrWhiteSpace(banner.BadgeText) ? null : banner.BadgeText.Trim();
                 banner.Subtitle = string.IsNullOrWhiteSpace(banner.Subtitle) ? null : banner.Subtitle.Trim();
@@ -1466,7 +1531,7 @@ namespace EcommerceHue.Controllers
         /// Cập nhật Banner
         /// </summary>
         [HttpPost("/Admin/Banners/Update")]
-        public async Task<IActionResult> UpdateBanner(Banner banner)
+        public async Task<IActionResult> UpdateBanner(Banner banner, IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return DenyOrLogin();
 
@@ -1479,10 +1544,29 @@ namespace EcommerceHue.Controllers
                     return RedirectToAction(nameof(Banners));
                 }
 
+                // 1. Ưu tiên upload tệp ảnh trực tiếp từ máy tính lên Supabase Storage
+                if (imageFile != null && imageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(imageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        existing.ImageUrl = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(banner.ImageUrl))
+                {
+                    var trimmedUrl = banner.ImageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["AdminError"] = "⚠️ Đường dẫn ảnh dạng 'blob:' là liên kết tạm của trình duyệt. Vui lòng tải ảnh về máy và sử dụng nút 'Tải ảnh trực tiếp từ máy tính' bên dưới để tải lên hệ thống!";
+                        return RedirectToAction(nameof(Banners));
+                    }
+                    existing.ImageUrl = NormalizeImageUrl(trimmedUrl) ?? trimmedUrl;
+                }
+
                 existing.Title = banner.Title.Trim();
                 existing.BadgeText = string.IsNullOrWhiteSpace(banner.BadgeText) ? null : banner.BadgeText.Trim();
                 existing.Subtitle = string.IsNullOrWhiteSpace(banner.Subtitle) ? null : banner.Subtitle.Trim();
-                existing.ImageUrl = NormalizeImageUrl(banner.ImageUrl) ?? banner.ImageUrl.Trim();
                 existing.ButtonText = string.IsNullOrWhiteSpace(banner.ButtonText) ? null : banner.ButtonText.Trim();
                 existing.ActionType = string.IsNullOrWhiteSpace(banner.ActionType) ? "NONE" : banner.ActionType.Trim().ToUpperInvariant();
                 existing.ActionValue = string.IsNullOrWhiteSpace(banner.ActionValue) ? null : banner.ActionValue.Trim();

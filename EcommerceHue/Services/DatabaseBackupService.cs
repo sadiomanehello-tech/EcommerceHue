@@ -1,8 +1,10 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,9 @@ namespace EcommerceHue.Services
         private readonly string _bucketName = "sqlite-backup"; // Tên Bucket trên Supabase Storage
         private readonly string _fileName = "ecommercehue.db";
         private readonly string _localFilePath;
+
+        private static bool _imagesBucketEnsured = false;
+        private const string ImagesBucketName = "images";
 
         // Hàm khởi tạo: Tự động chạy khi ứng dụng nạp dịch vụ
         public DatabaseBackupService(IConfiguration configuration, IServiceProvider serviceProvider)
@@ -200,6 +205,119 @@ namespace EcommerceHue.Services
             {
                 Console.WriteLine($"=== [SUPABASE BACKUP] Lỗi kết nối luồng đẩy dữ liệu: {ex.Message} ===");
                 await SendTelegramAlertSafelyAsync($"Ngoại lệ đẩy sao lưu SQLite lên Supabase: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// HÀM 3: Tải tệp hình ảnh (.jpg, .jpeg, .png, .webp &le; 5MB) trực tiếp lên Supabase Storage bucket công khai.
+        /// Tự động đảm bảo bucket 'images' tồn tại (public: true) và trả về URL vĩnh viễn truy cập công khai.
+        /// </summary>
+        public async Task<string?> UploadPublicImageAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+            {
+                return null;
+            }
+
+            // 1. Kiểm tra dung lượng (tối đa 5MB)
+            const long maxFileSize = 5 * 1024 * 1024; // 5MB
+            if (file.Length > maxFileSize)
+            {
+                throw new InvalidOperationException($"Dung lượng hình ảnh ({file.Length / (1024.0 * 1024.0):F2}MB) vượt quá giới hạn tối đa cho phép là 5MB.");
+            }
+
+            // 2. Kiểm tra định dạng hợp lệ
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            if (!allowedExtensions.Contains(ext))
+            {
+                throw new InvalidOperationException($"Định dạng tệp '{ext}' không được hỗ trợ. Vui lòng tải lên tệp ảnh .jpg, .jpeg, .png hoặc .webp.");
+            }
+
+            // 3. Kiểm tra cấu hình Supabase
+            if (string.IsNullOrEmpty(_supabaseUrl) || string.IsNullOrEmpty(_supabaseKey))
+            {
+                throw new InvalidOperationException("Hệ thống chưa được cấu hình Supabase URL hoặc Supabase Key để lưu trữ ảnh.");
+            }
+
+            try
+            {
+                // 4. Đảm bảo bucket images đã tồn tại (public: true)
+                await EnsureImagesBucketExistsAsync();
+
+                // 5. Đặt tên tệp duy nhất bằng Guid kèm đuôi mở rộng gốc
+                var fileName = $"{Guid.NewGuid():N}{ext}";
+                var contentType = ext switch
+                {
+                    ".png" => "image/png",
+                    ".webp" => "image/webp",
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    _ => "application/octet-stream"
+                };
+
+                // 6. Gửi tệp lên Supabase Storage: /storage/v1/object/images/{fileName}
+                var requestUrl = $"{_supabaseUrl}/storage/v1/object/{ImagesBucketName}/{fileName}";
+
+                using var memoryStream = new MemoryStream();
+                await file.CopyToAsync(memoryStream);
+                var fileBytes = memoryStream.ToArray();
+
+                var byteArrayContent = new ByteArrayContent(fileBytes);
+                byteArrayContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+                var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
+                request.Headers.Add("apikey", _supabaseKey);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _supabaseKey);
+                request.Headers.Add("x-upsert", "true");
+                request.Content = byteArrayContent;
+
+                var response = await _httpClient.SendAsync(request);
+                if (response.IsSuccessStatusCode)
+                {
+                    var publicUrl = $"{_supabaseUrl}/storage/v1/object/public/{ImagesBucketName}/{fileName}";
+                    Console.WriteLine($"=== [SUPABASE STORAGE SUCCESS] Đã tải ảnh công khai thành công: {publicUrl} ({fileBytes.Length:N0} bytes)");
+                    return publicUrl;
+                }
+                else
+                {
+                    var errBody = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"=== [SUPABASE STORAGE FAILED] Status: {response.StatusCode} | Detail: {errBody}");
+                    throw new InvalidOperationException($"Lỗi máy chủ Supabase Storage khi tải ảnh ({response.StatusCode}): {errBody}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"=== [SUPABASE STORAGE ERROR] Lỗi upload ảnh: {ex.Message}");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Đảm bảo Bucket 'images' tồn tại với quyền truy cập public: true trên Supabase Storage
+        /// </summary>
+        private async Task EnsureImagesBucketExistsAsync()
+        {
+            if (_imagesBucketEnsured) return;
+
+            try
+            {
+                var createBucketUrl = $"{_supabaseUrl}/storage/v1/bucket";
+                var payload = "{\"id\":\"" + ImagesBucketName + "\",\"name\":\"" + ImagesBucketName + "\",\"public\":true}";
+                var request = new HttpRequestMessage(HttpMethod.Post, createBucketUrl)
+                {
+                    Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")
+                };
+                request.Headers.Add("apikey", _supabaseKey);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _supabaseKey);
+
+                var response = await _httpClient.SendAsync(request);
+                // Bất kể mã phản hồi (200, 201 hoặc 400/409 đã tồn tại), đánh dấu đã kiểm tra
+                _imagesBucketEnsured = true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"=== [SUPABASE STORAGE] Bỏ qua lỗi khởi tạo bucket images: {ex.Message}");
+                _imagesBucketEnsured = true;
             }
         }
 

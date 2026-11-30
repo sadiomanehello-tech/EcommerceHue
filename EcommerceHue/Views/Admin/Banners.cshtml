@@ -265,7 +265,7 @@
 <div class="modal fade" id="createBannerModal" tabindex="-1" aria-labelledby="createBannerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
-            <form asp-action="CreateBanner" method="post">
+            <form asp-action="CreateBanner" method="post" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
                 <div class="modal-header text-white py-3" style="background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);">
                     <h5 class="modal-title fw-bold" id="createBannerModalLabel">
@@ -290,9 +290,25 @@
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label fw-semibold">Đường dẫn ảnh nền (URL) <span class="text-danger">*</span></label>
-                            <input type="url" name="ImageUrl" class="form-control" placeholder="https://images.unsplash.com/... hoặc link ảnh bất kỳ" required />
+                            <label class="form-label fw-semibold">Đường dẫn ảnh nền (URL)</label>
+                            <input type="text" name="ImageUrl" id="createBannerImageUrl" class="form-control" placeholder="https://images.unsplash.com/... hoặc chọn tệp bên dưới" oninput="checkBlobUrl(this, 'createBannerBlobAlert', 'createBannerImageFile')" />
+                            <div id="createBannerBlobAlert" class="text-danger small mt-1 fw-semibold" style="display: none;">
+                                ⚠️ Bạn đang dán link tạm của trình duyệt (<code>blob:...</code>). Vui lòng tải ảnh về máy tính và sử dụng nút chọn tệp bên dưới để tải lên hệ thống!
+                            </div>
                             <div class="form-text small text-muted">Hỗ trợ tự động tối ưu ảnh Unsplash độ phân giải cao cho màn hình rộng.</div>
+                            <div class="mt-2 p-2 bg-light rounded-3 border border-dashed">
+                                <label class="form-label small fw-bold text-primary mb-1 d-flex align-items-center">
+                                    <i class="bi bi-cloud-arrow-up-fill me-1 fs-6"></i> 📤 Hoặc tải ảnh trực tiếp từ máy tính (ChatGPT, Gemini, Canva...)
+                                </label>
+                                <input type="file" name="imageFile" id="createBannerImageFile" class="form-control form-control-sm" accept="image/png,image/jpeg,image/jpg,image/webp" onchange="previewSelectedFile(this, 'createBannerFilePreview', 'createBannerFilePreviewImg')" />
+                                <div class="form-text text-muted" style="font-size: 0.75rem;">
+                                    Tự động tải lên Supabase Storage mây vĩnh viễn (hỗ trợ .jpg, .jpeg, .png, .webp &le; 5MB).
+                                </div>
+                                <div id="createBannerFilePreview" class="mt-2 text-center" style="display: none;">
+                                    <img id="createBannerFilePreviewImg" src="" alt="Xem trước ảnh tải lên" class="rounded-3 border shadow-xs" style="max-height: 120px; max-width: 100%; object-fit: contain;" />
+                                    <div class="small text-success mt-1 fw-semibold">✅ Tệp đã sẵn sàng tải lên đám mây</div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-md-4">
@@ -345,7 +361,7 @@
 <div class="modal fade" id="editBannerModal" tabindex="-1" aria-labelledby="editBannerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
-            <form asp-action="UpdateBanner" method="post">
+            <form asp-action="UpdateBanner" method="post" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="Id" id="editBannerId" />
                 <div class="modal-header text-white py-3" style="background: linear-gradient(135deg, #7e22ce 0%, #581c87 100%);">
@@ -371,8 +387,24 @@
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label fw-semibold">Đường dẫn ảnh nền (URL) <span class="text-danger">*</span></label>
-                            <input type="url" name="ImageUrl" id="editBannerImageUrl" class="form-control" required />
+                            <label class="form-label fw-semibold">Đường dẫn ảnh nền (URL)</label>
+                            <input type="text" name="ImageUrl" id="editBannerImageUrl" class="form-control" placeholder="https://images.unsplash.com/... hoặc chọn tệp bên dưới" oninput="checkBlobUrl(this, 'editBannerBlobAlert', 'editBannerImageFile')" />
+                            <div id="editBannerBlobAlert" class="text-danger small mt-1 fw-semibold" style="display: none;">
+                                ⚠️ Bạn đang dán link tạm của trình duyệt (<code>blob:...</code>). Vui lòng tải ảnh về máy tính và sử dụng nút chọn tệp bên dưới để tải lên hệ thống!
+                            </div>
+                            <div class="mt-2 p-2 bg-light rounded-3 border border-dashed">
+                                <label class="form-label small fw-bold text-primary mb-1 d-flex align-items-center">
+                                    <i class="bi bi-cloud-arrow-up-fill me-1 fs-6"></i> 📤 Hoặc tải ảnh trực tiếp từ máy tính (ChatGPT, Gemini, Canva...)
+                                </label>
+                                <input type="file" name="imageFile" id="editBannerImageFile" class="form-control form-control-sm" accept="image/png,image/jpeg,image/jpg,image/webp" onchange="previewSelectedFile(this, 'editBannerFilePreview', 'editBannerFilePreviewImg')" />
+                                <div class="form-text text-muted" style="font-size: 0.75rem;">
+                                    Tự động tải lên Supabase Storage mây vĩnh viễn (hỗ trợ .jpg, .jpeg, .png, .webp &le; 5MB). Khi chọn tệp mới, hệ thống sẽ ưu tiên tệp tải lên này.
+                                </div>
+                                <div id="editBannerFilePreview" class="mt-2 text-center" style="display: none;">
+                                    <img id="editBannerFilePreviewImg" src="" alt="Xem trước ảnh tải lên" class="rounded-3 border shadow-xs" style="max-height: 120px; max-width: 100%; object-fit: contain;" />
+                                    <div class="small text-success mt-1 fw-semibold">✅ Tệp mới đã sẵn sàng thay thế</div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-md-4">
@@ -423,6 +455,47 @@
      JAVASCRIPT AJAX QUẢN TRỊ BANNER
      ============================================================ -->
 <script>
+    // Kiểm tra và cảnh báo nếu người dùng dán link tạm blob:...
+    function checkBlobUrl(inputEl, alertId, fileInputId) {
+        if (!inputEl) return;
+        const val = (inputEl.value || '').trim();
+        const alertEl = document.getElementById(alertId);
+        if (val.toLowerCase().startsWith('blob:')) {
+            if (alertEl) alertEl.style.display = 'block';
+            const fileInput = document.getElementById(fileInputId);
+            if (fileInput) fileInput.focus();
+        } else {
+            if (alertEl) alertEl.style.display = 'none';
+        }
+    }
+
+    // Xem trước ảnh khi người dùng chọn file từ máy tính
+    function previewSelectedFile(inputEl, previewContainerId, previewImgId) {
+        if (!inputEl || !inputEl.files || inputEl.files.length === 0) {
+            const container = document.getElementById(previewContainerId);
+            if (container) container.style.display = 'none';
+            return;
+        }
+        const file = inputEl.files[0];
+        if (file.size > 5 * 1024 * 1024) {
+            alert('⚠️ Tệp ảnh vượt quá dung lượng tối đa 5MB! Vui lòng chọn ảnh nhẹ hơn.');
+            inputEl.value = '';
+            const container = document.getElementById(previewContainerId);
+            if (container) container.style.display = 'none';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = document.getElementById(previewImgId);
+            const container = document.getElementById(previewContainerId);
+            if (img && container) {
+                img.src = e.target.result;
+                container.style.display = 'block';
+            }
+        };
+        reader.readAsDataURL(file);
+    }
     // Xử lý gợi ý placeholder khi chọn loại hành động
     function handleActionTypeChange(prefix) {
         const select = document.getElementById(prefix + 'ActionType');
@@ -461,6 +534,15 @@
         document.getElementById('editBannerIsActive').checked = banner.IsActive === true;
 
         handleActionTypeChange('edit');
+
+        // Reset file upload & alert
+        const fileInput = document.getElementById('editBannerImageFile');
+        if (fileInput) fileInput.value = '';
+        const filePreview = document.getElementById('editBannerFilePreview');
+        if (filePreview) filePreview.style.display = 'none';
+        const blobAlert = document.getElementById('editBannerBlobAlert');
+        if (blobAlert) blobAlert.style.display = 'none';
+
         const myModal = new bootstrap.Modal(document.getElementById('editBannerModal'));
         myModal.show();
     }
@@ -528,4 +610,18 @@
             alert('Lỗi kết nối khi xóa Banner!');
         }
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const createModal = document.getElementById('createBannerModal');
+        if (createModal) {
+            createModal.addEventListener('show.bs.modal', function () {
+                const fileInput = document.getElementById('createBannerImageFile');
+                if (fileInput) fileInput.value = '';
+                const filePreview = document.getElementById('createBannerFilePreview');
+                if (filePreview) filePreview.style.display = 'none';
+                const blobAlert = document.getElementById('createBannerBlobAlert');
+                if (blobAlert) blobAlert.style.display = 'none';
+            });
+        }
+    });
 </script>
