@@ -1390,6 +1390,187 @@ namespace EcommerceHue.Controllers
 
             return RedirectToAction(nameof(Orders));
         }
+
+        // =====================================================================
+        // 4. PHÂN HỆ QUẢN TRỊ BANNER ĐỘNG (NO-CODE BANNER MANAGEMENT)
+        // =====================================================================
+
+        /// <summary>
+        /// Trang danh sách quản trị Banner
+        /// </summary>
+        [HttpGet("/Admin/Banners")]
+        public async Task<IActionResult> Banners()
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            try
+            {
+                var banners = await _context.Banners
+                    .AsNoTracking()
+                    .OrderBy(b => b.DisplayOrder)
+                    .ThenBy(b => b.Id)
+                    .ToListAsync();
+
+                return View("~/Views/Admin/Banners.cshtml", banners);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Banners] Lỗi lấy danh sách Banner: {Message}", ex.Message);
+                TempData["AdminError"] = "Lỗi khi tải danh sách Banner: " + ex.Message;
+                return View("~/Views/Admin/Banners.cshtml", new List<Banner>());
+            }
+        }
+
+        /// <summary>
+        /// Tạo mới Banner quảng bá
+        /// </summary>
+        [HttpPost("/Admin/Banners/Create")]
+        public async Task<IActionResult> CreateBanner(Banner banner)
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            if (string.IsNullOrWhiteSpace(banner.Title) || string.IsNullOrWhiteSpace(banner.ImageUrl))
+            {
+                TempData["AdminError"] = "Vui lòng nhập đầy đủ Tiêu đề và Đường dẫn ảnh nền.";
+                return RedirectToAction(nameof(Banners));
+            }
+
+            try
+            {
+                banner.ImageUrl = NormalizeImageUrl(banner.ImageUrl) ?? banner.ImageUrl.Trim();
+                banner.Title = banner.Title.Trim();
+                banner.BadgeText = string.IsNullOrWhiteSpace(banner.BadgeText) ? null : banner.BadgeText.Trim();
+                banner.Subtitle = string.IsNullOrWhiteSpace(banner.Subtitle) ? null : banner.Subtitle.Trim();
+                banner.ButtonText = string.IsNullOrWhiteSpace(banner.ButtonText) ? null : banner.ButtonText.Trim();
+                banner.ActionType = string.IsNullOrWhiteSpace(banner.ActionType) ? "NONE" : banner.ActionType.Trim().ToUpperInvariant();
+                banner.ActionValue = string.IsNullOrWhiteSpace(banner.ActionValue) ? null : banner.ActionValue.Trim();
+                banner.CreatedAt = DateTime.UtcNow;
+
+                await _context.Banners.AddAsync(banner);
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Banner] Đã tạo Banner mới #{Id}: '{Title}'", banner.Id, banner.Title);
+                TempData["AdminSuccess"] = $"Đã tạo mới Banner '{banner.Title}' thành công!";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Banner] Lỗi khi tạo Banner: {Message}", ex.Message);
+                TempData["AdminError"] = "Lỗi khi tạo Banner: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Banners));
+        }
+
+        /// <summary>
+        /// Cập nhật Banner
+        /// </summary>
+        [HttpPost("/Admin/Banners/Update")]
+        public async Task<IActionResult> UpdateBanner(Banner banner)
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            try
+            {
+                var existing = await _context.Banners.FindAsync(banner.Id);
+                if (existing == null)
+                {
+                    TempData["AdminError"] = "Không tìm thấy Banner cần cập nhật.";
+                    return RedirectToAction(nameof(Banners));
+                }
+
+                existing.Title = banner.Title.Trim();
+                existing.BadgeText = string.IsNullOrWhiteSpace(banner.BadgeText) ? null : banner.BadgeText.Trim();
+                existing.Subtitle = string.IsNullOrWhiteSpace(banner.Subtitle) ? null : banner.Subtitle.Trim();
+                existing.ImageUrl = NormalizeImageUrl(banner.ImageUrl) ?? banner.ImageUrl.Trim();
+                existing.ButtonText = string.IsNullOrWhiteSpace(banner.ButtonText) ? null : banner.ButtonText.Trim();
+                existing.ActionType = string.IsNullOrWhiteSpace(banner.ActionType) ? "NONE" : banner.ActionType.Trim().ToUpperInvariant();
+                existing.ActionValue = string.IsNullOrWhiteSpace(banner.ActionValue) ? null : banner.ActionValue.Trim();
+                existing.DisplayOrder = banner.DisplayOrder;
+                existing.IsActive = banner.IsActive;
+
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Banner] Đã cập nhật Banner #{Id}: '{Title}'", existing.Id, existing.Title);
+                TempData["AdminSuccess"] = $"Đã cập nhật Banner '{existing.Title}' thành công!";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Banner] Lỗi khi cập nhật Banner #{Id}: {Message}", banner.Id, ex.Message);
+                TempData["AdminError"] = "Lỗi khi cập nhật Banner: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Banners));
+        }
+
+        /// <summary>
+        /// Bật / Tắt trạng thái Ẩn / Hiện của Banner
+        /// </summary>
+        [HttpPost("/Admin/Banners/ToggleStatus")]
+        public async Task<IActionResult> ToggleBannerStatus(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var banner = await _context.Banners.FindAsync(id);
+                if (banner == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy Banner yêu cầu." });
+                }
+
+                banner.IsActive = !banner.IsActive;
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Banner] Đã đổi trạng thái Banner #{Id} '{Title}' sang IsActive = {IsActive}",
+                    banner.Id, banner.Title, banner.IsActive);
+
+                return Json(new
+                {
+                    success = true,
+                    isActive = banner.IsActive,
+                    message = $"Đã {(banner.IsActive ? "hiển thị" : "ẩn")} Banner '{banner.Title}' khỏi trang chủ!"
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Banner] Lỗi khi đổi trạng thái Banner #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi đổi trạng thái: " + ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Xóa Banner vĩnh viễn
+        /// </summary>
+        [HttpPost("/Admin/Banners/Delete")]
+        public async Task<IActionResult> DeleteBanner(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var banner = await _context.Banners.FindAsync(id);
+                if (banner == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy Banner cần xóa." });
+                }
+
+                var title = banner.Title;
+                _context.Banners.Remove(banner);
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Banner] Đã xóa Banner #{Id}: '{Title}'", id, title);
+                return Json(new { success = true, message = $"Đã xóa Banner '{title}' thành công!" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Banner] Lỗi khi xóa Banner #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi xóa Banner: " + ex.Message });
+            }
+        }
     }
 }
 

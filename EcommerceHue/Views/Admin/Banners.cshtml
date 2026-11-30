@@ -1,0 +1,461 @@
+@model IEnumerable<EcommerceHue.Models.Banner>
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Quản Lý Banner Quảng Bá";
+    var bannerList = Model?.ToList() ?? new List<EcommerceHue.Models.Banner>();
+}
+
+<!-- NHÚNG BOOTSTRAP ICONS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+<div class="container-fluid mt-4">
+    <!-- TIÊU ĐỀ TRANG & CỤM NÚT ĐIỀU HƯỚNG GỌN GÀNG ĐỒNG BỘ -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h3 class="fw-bold text-dark mb-1" style="font-size: 1.5rem; font-weight: 800; color: #2c1810 !important;">
+                <span class="me-2">🖼️</span>QUẢN LÝ BANNER QUẢNG BÁ TRANG CHỦ
+            </h3>
+            <p class="text-muted small mb-0" style="font-size: 0.875rem;">
+                Tùy biến Hero Banner Carousel, thông điệp ưu đãi và nút kêu gọi hành động (No-Code Banner Management).
+            </p>
+        </div>
+
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+            <a href="/Admin/Orders" class="btn btn-outline-secondary btn-sm shadow-xs">
+                📦 Đơn hàng
+            </a>
+            <a href="/Admin/Products" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🏷️ Kho hàng
+            </a>
+            <a href="/Admin/Coupons" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🎟️ Voucher &amp; Marketing
+            </a>
+            <a href="/Shipper/Scan" target="_blank" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🚚 App Shipper
+            </a>
+            <button class="btn btn-primary btn-sm fw-semibold shadow-xs" data-bs-toggle="modal" data-bs-target="#createBannerModal">
+                <i class="bi bi-plus-circle me-1"></i> + Thêm Banner Mới
+            </button>
+            <button class="btn btn-outline-secondary btn-sm shadow-xs" onclick="window.location.reload();">
+                🔄 Làm mới
+            </button>
+        </div>
+    </div>
+
+    <!-- FLASH MESSAGES -->
+    @if (TempData["AdminSuccess"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 px-3 small rounded-3 mb-3 shadow-xs" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["AdminSuccess"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["AdminError"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small rounded-3 mb-3 shadow-xs" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["AdminError"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- BẢNG DANH SÁCH BANNER -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0 text-dark">
+                <i class="bi bi-images me-1 text-primary"></i> Danh Sách Banner Hiện Tại (@bannerList.Count)
+            </h6>
+            <span class="badge bg-light text-secondary border rounded-pill">
+                Tự động đổi slide 5s trên Trang chủ
+            </span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-uppercase text-muted border-bottom">
+                    <tr>
+                        <th style="width: 70px;" class="text-center">Thứ Tự</th>
+                        <th style="width: 140px;">Hình Ảnh</th>
+                        <th>Nội Dung Banner (Tiêu Đề &amp; Mô Tả)</th>
+                        <th style="width: 220px;">Nút Bấm &amp; Hành Động</th>
+                        <th style="width: 150px;" class="text-center">Trạng Thái</th>
+                        <th style="width: 130px;" class="text-center">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody id="bannerTableBody">
+                    @if (bannerList.Any())
+                    {
+                        foreach (var b in bannerList)
+                        {
+                            <tr id="banner-row-@b.Id">
+                                <td class="text-center fw-bold">
+                                    <span class="badge bg-light text-dark border px-2 py-1">@b.DisplayOrder</span>
+                                </td>
+                                <td>
+                                    <img src="@b.ImageUrl" alt="@b.Title" class="rounded-3 shadow-xs object-fit-cover border" style="width: 120px; height: 65px;" onerror="this.src='https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=300&h=150&fit=crop&q=80';" />
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(b.BadgeText))
+                                    {
+                                        <span class="badge bg-warning text-dark small mb-1">@b.BadgeText</span><br />
+                                    }
+                                    <strong class="text-dark fs-6">@b.Title</strong>
+                                    @if (!string.IsNullOrWhiteSpace(b.Subtitle))
+                                    {
+                                        <div class="text-muted small text-truncate mt-1" style="max-width: 420px;" title="@b.Subtitle">
+                                            @b.Subtitle
+                                        </div>
+                                    }
+                                    <div class="text-muted" style="font-size: 0.72rem;">
+                                        Tạo ngày: @b.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(b.ButtonText))
+                                    {
+                                        <div class="fw-bold small text-dark mb-1">
+                                            <i class="bi bi-hand-index-thumb me-1 text-primary"></i>@b.ButtonText
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small fst-italic">Không có nút</span><br />
+                                    }
+
+                                    @switch (b.ActionType)
+                                    {
+                                        case "OPEN_AI_CHAT":
+                                            <span class="badge bg-purple-subtle text-purple border" style="color: #6f42c1; background-color: #f3e8ff;">
+                                                🤖 Mở Chat Trợ Lý AI
+                                            </span>
+                                            @if (!string.IsNullOrWhiteSpace(b.ActionValue))
+                                            {
+                                                <div class="small text-muted text-truncate" style="max-width: 200px; font-size: 0.75rem;" title="@b.ActionValue">
+                                                    Prompt: @b.ActionValue
+                                                </div>
+                                            }
+                                            break;
+                                        case "COPY_COUPON":
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border">
+                                                🎟️ Copy Mã: <strong>@b.ActionValue</strong>
+                                            </span>
+                                            break;
+                                        case "SCROLL_PRODUCTS":
+                                            <span class="badge bg-info-subtle text-info border">
+                                                ⬇️ Cuộn Sản Phẩm
+                                            </span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-light text-secondary border">
+                                                ⚪ Không hành động
+                                            </span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex flex-column align-items-center gap-1">
+                                        <span id="badge-status-@b.Id" class="badge @(b.IsActive ? "bg-success-subtle text-success border border-success-subtle" : "bg-secondary-subtle text-secondary border border-secondary-subtle") px-2 py-1">
+                                            <i class="bi @(b.IsActive ? "bi-check-circle-fill" : "bi-eye-slash-fill") me-1"></i>@(b.IsActive ? "Đang hiển thị" : "Đang ẩn")
+                                        </span>
+                                        <button type="button" class="btn btn-sm btn-outline-@(b.IsActive ? "warning" : "success") py-0 px-2 rounded-pill mt-1" style="font-size: 0.75rem;" onclick="toggleBannerStatus(@b.Id)">
+                                            <i class="bi @(b.IsActive ? "bi-eye-slash" : "bi-eye") me-1"></i>@(b.IsActive ? "Ẩn khỏi web" : "Hiện lên web")
+                                        </button>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1" title="Chỉnh sửa Banner" onclick='openEditBannerModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(b)))'>
+                                            <i class="bi bi-pencil-square"></i> Sửa
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm px-2 py-1" title="Xóa Banner" onclick="deleteBanner(@b.Id, '@b.Title.Replace("'", "\\'")')">
+                                            <i class="bi bi-trash"></i> Xóa
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-image fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                Chưa có Banner nào trong hệ thống. Nhấp <strong>"+ Thêm Banner Mới"</strong> để tạo Banner đầu tiên!
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL TẠO MỚI BANNER
+     ============================================================ -->
+<div class="modal fade" id="createBannerModal" tabindex="-1" aria-labelledby="createBannerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
+            <form asp-action="CreateBanner" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header text-white py-3" style="background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);">
+                    <h5 class="modal-title fw-bold" id="createBannerModalLabel">
+                        <i class="bi bi-plus-circle me-1"></i> Thêm Mới Banner Trang Chủ
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Tiêu đề chính <span class="text-danger">*</span></label>
+                            <input type="text" name="Title" class="form-control" placeholder="Ví dụ: Đặc Sản Xứ Huế Chuẩn Vị Hoàng Gia" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nhãn phụ (Badge nhỏ)</label>
+                            <input type="text" name="BadgeText" class="form-control" placeholder="Ví dụ: 🏮 Tinh hoa cố đô Huế" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Mô tả ngắn gọn</label>
+                            <textarea name="Subtitle" class="form-control" rows="2" placeholder="Ví dụ: Mè xửng dẻo bùi, tôm chua đậm đà, trà cung đình thanh tao giao tận nơi toàn quốc..."></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Đường dẫn ảnh nền (URL) <span class="text-danger">*</span></label>
+                            <input type="url" name="ImageUrl" class="form-control" placeholder="https://images.unsplash.com/... hoặc link ảnh bất kỳ" required />
+                            <div class="form-text small text-muted">Hỗ trợ tự động tối ưu ảnh Unsplash độ phân giải cao cho màn hình rộng.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Chữ trên nút bấm (Tùy chọn)</label>
+                            <input type="text" name="ButtonText" class="form-control" placeholder="Ví dụ: Khám phá ngay / Mua ngay" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Loại hành động khi bấm nút</label>
+                            <select name="ActionType" class="form-select" id="createActionType" onchange="handleActionTypeChange('create')">
+                                <option value="NONE">⚪ Không làm gì (NONE)</option>
+                                <option value="SCROLL_PRODUCTS" selected>⬇️ Cuộn trang xuống sản phẩm (SCROLL_PRODUCTS)</option>
+                                <option value="OPEN_AI_CHAT">🤖 Mở khung chat Trợ lý AI (OPEN_AI_CHAT)</option>
+                                <option value="COPY_COUPON">🎟️ Sao chép mã giảm giá (COPY_COUPON)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" id="createActionValueLabel">Giá trị hành động</label>
+                            <input type="text" name="ActionValue" class="form-control" id="createActionValue" placeholder="#san-pham hoặc mã voucher" value="#san-pham" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Thứ tự hiển thị (Số nhỏ ra trước)</label>
+                            <input type="number" name="DisplayOrder" class="form-control" value="0" min="0" />
+                        </div>
+
+                        <div class="col-md-6 d-flex align-items-center">
+                            <div class="form-check form-switch mt-3">
+                                <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="createIsActive" checked />
+                                <label class="form-check-label fw-semibold" for="createIsActive">Kích hoạt hiển thị ngay trên trang chủ</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-save me-1"></i> Tạo Mới Banner
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL CHỈNH SỬA BANNER
+     ============================================================ -->
+<div class="modal fade" id="editBannerModal" tabindex="-1" aria-labelledby="editBannerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content shadow border-0 rounded-4 overflow-hidden">
+            <form asp-action="UpdateBanner" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="editBannerId" />
+                <div class="modal-header text-white py-3" style="background: linear-gradient(135deg, #7e22ce 0%, #581c87 100%);">
+                    <h5 class="modal-title fw-bold" id="editBannerModalLabel">
+                        <i class="bi bi-pencil-square me-1"></i> Chỉnh Sửa Banner Quảng Bá
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Tiêu đề chính <span class="text-danger">*</span></label>
+                            <input type="text" name="Title" id="editBannerTitle" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nhãn phụ (Badge nhỏ)</label>
+                            <input type="text" name="BadgeText" id="editBannerBadgeText" class="form-control" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Mô tả ngắn gọn</label>
+                            <textarea name="Subtitle" id="editBannerSubtitle" class="form-control" rows="2"></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Đường dẫn ảnh nền (URL) <span class="text-danger">*</span></label>
+                            <input type="url" name="ImageUrl" id="editBannerImageUrl" class="form-control" required />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Chữ trên nút bấm</label>
+                            <input type="text" name="ButtonText" id="editBannerButtonText" class="form-control" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Loại hành động</label>
+                            <select name="ActionType" id="editActionType" class="form-select" onchange="handleActionTypeChange('edit')">
+                                <option value="NONE">⚪ Không làm gì (NONE)</option>
+                                <option value="SCROLL_PRODUCTS">⬇️ Cuộn trang xuống sản phẩm (SCROLL_PRODUCTS)</option>
+                                <option value="OPEN_AI_CHAT">🤖 Mở khung chat Trợ lý AI (OPEN_AI_CHAT)</option>
+                                <option value="COPY_COUPON">🎟️ Sao chép mã giảm giá (COPY_COUPON)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" id="editActionValueLabel">Giá trị hành động</label>
+                            <input type="text" name="ActionValue" id="editBannerActionValue" class="form-control" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Thứ tự hiển thị</label>
+                            <input type="number" name="DisplayOrder" id="editBannerDisplayOrder" class="form-control" min="0" />
+                        </div>
+
+                        <div class="col-md-6 d-flex align-items-center">
+                            <div class="form-check form-switch mt-3">
+                                <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="editBannerIsActive" />
+                                <label class="form-check-label fw-semibold" for="editBannerIsActive">Hiển thị trên Carousel trang chủ</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-save me-1"></i> Lưu Thay Đổi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     JAVASCRIPT AJAX QUẢN TRỊ BANNER
+     ============================================================ -->
+<script>
+    // Xử lý gợi ý placeholder khi chọn loại hành động
+    function handleActionTypeChange(prefix) {
+        const select = document.getElementById(prefix + 'ActionType');
+        const input = document.getElementById(prefix === 'create' ? 'createActionValue' : 'editBannerActionValue');
+        const label = document.getElementById(prefix + 'ActionValueLabel');
+        if (!select || !input) return;
+
+        const val = select.value;
+        if (val === 'COPY_COUPON') {
+            label.innerText = 'Mã giảm giá cần sao chép';
+            input.placeholder = 'Ví dụ: HUELOVE20 / HUEWELCOME10';
+        } else if (val === 'OPEN_AI_CHAT') {
+            label.innerText = 'Câu hỏi AI chuẩn bị sẵn (Prompt)';
+            input.placeholder = 'Ví dụ: Tư vấn set quà biếu đặc sản Huế...';
+        } else if (val === 'SCROLL_PRODUCTS') {
+            label.innerText = 'Vùng cuộn trang (Anchor)';
+            input.placeholder = '#san-pham';
+            if (!input.value) input.value = '#san-pham';
+        } else {
+            label.innerText = 'Giá trị hành động (Để trống nếu NONE)';
+            input.placeholder = '';
+        }
+    }
+
+    // Mở modal sửa và nạp sẵn dữ liệu
+    function openEditBannerModal(banner) {
+        document.getElementById('editBannerId').value = banner.Id;
+        document.getElementById('editBannerTitle').value = banner.Title || '';
+        document.getElementById('editBannerBadgeText').value = banner.BadgeText || '';
+        document.getElementById('editBannerSubtitle').value = banner.Subtitle || '';
+        document.getElementById('editBannerImageUrl').value = banner.ImageUrl || '';
+        document.getElementById('editBannerButtonText').value = banner.ButtonText || '';
+        document.getElementById('editActionType').value = banner.ActionType || 'NONE';
+        document.getElementById('editBannerActionValue').value = banner.ActionValue || '';
+        document.getElementById('editBannerDisplayOrder').value = banner.DisplayOrder || 0;
+        document.getElementById('editBannerIsActive').checked = banner.IsActive === true;
+
+        handleActionTypeChange('edit');
+        const myModal = new bootstrap.Modal(document.getElementById('editBannerModal'));
+        myModal.show();
+    }
+
+    // Chuyển đổi trạng thái Ẩn / Hiện của Banner
+    async function toggleBannerStatus(id) {
+        const formData = new FormData();
+        formData.append('id', id);
+
+        try {
+            const res = await fetch('/Admin/Banners/ToggleStatus', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                const badge = document.getElementById(`badge-status-${id}`);
+                const row = document.getElementById(`banner-row-${id}`);
+                if (badge) {
+                    if (data.isActive) {
+                        badge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2 py-1';
+                        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Đang hiển thị';
+                    } else {
+                        badge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1';
+                        badge.innerHTML = '<i class="bi bi-eye-slash-fill me-1"></i>Đang ẩn';
+                    }
+                }
+                alert('✅ ' + data.message);
+                window.location.reload();
+            } else {
+                alert('❌ ' + (data.message || 'Lỗi khi đổi trạng thái!'));
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Lỗi kết nối khi thay đổi trạng thái Banner!');
+        }
+    }
+
+    // Xóa Banner
+    async function deleteBanner(id, title) {
+        if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn Banner "${title}" không? Thao tác này sẽ đồng bộ vào CSDL mây!`)) {
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('id', id);
+
+        try {
+            const res = await fetch('/Admin/Banners/Delete', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                alert('✅ ' + data.message);
+                const row = document.getElementById(`banner-row-${id}`);
+                if (row) row.remove();
+            } else {
+                alert('❌ ' + (data.message || 'Lỗi khi xóa Banner!'));
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Lỗi kết nối khi xóa Banner!');
+        }
+    }
+</script>

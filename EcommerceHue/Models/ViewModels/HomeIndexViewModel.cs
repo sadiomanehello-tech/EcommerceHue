@@ -5,6 +5,9 @@ namespace EcommerceHue.Models.ViewModels;
 /// </summary>
 public sealed class HomeIndexViewModel
 {
+    /// <summary>Danh sách Banner quảng bá động trên trang chủ</summary>
+    public IEnumerable<Banner> Banners { get; set; } = [];
+
     /// <summary>Danh sách sản phẩm sau khi lọc</summary>
     public IEnumerable<Product> Products { get; set; } = [];
 

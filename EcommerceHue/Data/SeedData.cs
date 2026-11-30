@@ -56,6 +56,9 @@ public static class SeedData
         // Đảm bảo bảng Categories có đầy đủ cột DisplayOrder và IsActive (ALTER TABLE cho SQLite an toàn)
         await EnsureCategoryColumnsAsync(context);
 
+        // Đảm bảo bảng Banners tồn tại và có 3 Banner quảng bá mặc định
+        await EnsureBannerTableAndSeedAsync(context);
+
         // 2. Khởi tạo danh mục đặc sản Huế nếu chưa có hoặc bổ sung các danh mục mẫu mới
         var defaultCategories = new (string Name, string Description, string ImageUrl, int Order)[]
         {
@@ -655,6 +658,127 @@ public static class SeedData
         finally
         {
             SqliteConnection.ClearAllPools();
+        }
+    }
+
+    /// <summary>
+    /// Đảm bảo bảng Banners tồn tại trong SQLite và tự động khởi tạo 3 Banner mặc định (Thương hiệu, Combo quà, Ưu đãi 20%)
+    /// </summary>
+    private static async Task EnsureBannerTableAndSeedAsync(EcommerceContext context)
+    {
+        var connectionString = context.Database.GetConnectionString();
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        try
+        {
+            SqliteConnection.ClearAllPools();
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+
+            // 1. Tạo bảng Banners nếu chưa tồn tại
+            using (var createCmd = connection.CreateCommand())
+            {
+                createCmd.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS Banners (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        BadgeText TEXT NULL,
+                        Title TEXT NOT NULL,
+                        Subtitle TEXT NULL,
+                        ImageUrl TEXT NOT NULL,
+                        ButtonText TEXT NULL,
+                        ActionType TEXT NOT NULL DEFAULT 'NONE',
+                        ActionValue TEXT NULL,
+                        DisplayOrder INTEGER NOT NULL DEFAULT 0,
+                        IsActive INTEGER NOT NULL DEFAULT 1,
+                        CreatedAt TEXT NOT NULL
+                    );";
+                await createCmd.ExecuteNonQueryAsync();
+                Console.WriteLine("=== [SQLITE PRAGMA] Đã kiểm tra và đảm bảo bảng Banners tồn tại trong SQLite! ===");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SQLITE CREATE TABLE ERROR] Lỗi khi tạo bảng Banners: {ex.Message} ===");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+        }
+
+        // 2. Khởi tạo 3 Banner mặc định nếu bảng đang rỗng
+        try
+        {
+            if (!await context.Banners.AnyAsync())
+            {
+                var defaultBanners = new List<Banner>
+                {
+                    new()
+                    {
+                        BadgeText = "🏮 Tinh hoa ẩm thực cố đô Huế",
+                        Title = "Đặc Sản Xứ Huế Chuẩn Vị Hoàng Gia",
+                        Subtitle = "Mè xửng dẻo bùi, tôm chua đậm đà, trà cung đình thanh tao — chuẩn vị truyền thống triều Nguyễn giao tận nơi toàn quốc.",
+                        ImageUrl = "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=1600&h=700&fit=crop&q=80",
+                        ButtonText = "Khám phá đặc sản ngay",
+                        ActionType = "SCROLL_PRODUCTS",
+                        ActionValue = "#san-pham",
+                        DisplayOrder = 1,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new()
+                    {
+                        BadgeText = "🎁 Tinh hoa quà biếu cố đô",
+                        Title = "Combo Quà Biếu Cố Đô Sang Trọng",
+                        Subtitle = "Set quà tặng mè xửng, tôm chua, trà sen tinh tế — đóng hộp cao cấp kèm thiệp chúc mừng ý nghĩa gửi trao trọn tình thân.",
+                        ImageUrl = "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=1600&h=700&fit=crop&q=80",
+                        ButtonText = "🤖 Nhờ AI tư vấn phối quà",
+                        ActionType = "OPEN_AI_CHAT",
+                        ActionValue = "Tư vấn cho tôi các set combo quà biếu đặc sản Huế ý nghĩa nhất",
+                        DisplayOrder = 2,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new()
+                    {
+                        BadgeText = "🎉 Ưu đãi tri ân du khách",
+                        Title = "Ưu Đãi Tri Ân Du Khách - Giảm 20%",
+                        Subtitle = "Nhập mã HUELOVE20 tại bước thanh toán để nhận ngay ưu đãi giảm 20% cho toàn bộ giỏ hàng đặc sản Huế hôm nay.",
+                        ImageUrl = "https://images.unsplash.com/photo-1758899058841-d70f58437fe5?w=1600&h=700&fit=crop&q=80",
+                        ButtonText = "🎟️ Sao chép mã HUELOVE20",
+                        ActionType = "COPY_COUPON",
+                        ActionValue = "HUELOVE20",
+                        DisplayOrder = 3,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    }
+                };
+
+                await context.Banners.AddRangeAsync(defaultBanners);
+                await context.SaveChangesAsync();
+                Console.WriteLine("=== [SEED DATA] Đã khởi tạo thành công 3 Banner quảng bá mặc định! ===");
+            }
+
+            // Đảm bảo mã coupon HUELOVE20 tồn tại trong bảng Coupons
+            if (!await context.Coupons.AnyAsync(c => c.Code == "HUELOVE20"))
+            {
+                await context.Coupons.AddAsync(new Coupon
+                {
+                    Code = "HUELOVE20",
+                    Description = "Mã ưu đãi tri ân du khách trên Banner trang chủ - Giảm 20%",
+                    DiscountPercentage = 20,
+                    MinOrderValue = 0,
+                    MaxDiscountAmount = 100000,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                });
+                await context.SaveChangesAsync();
+                Console.WriteLine("=== [SEED DATA] Đã tạo mã coupon HUELOVE20 (Giảm 20%) đồng bộ với Banner! ===");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SEED BANNER ERROR] Lỗi khi khởi tạo dữ liệu Banner: {ex.Message} ===");
         }
     }
 }

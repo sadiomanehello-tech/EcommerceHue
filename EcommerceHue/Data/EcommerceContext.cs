@@ -22,6 +22,7 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<Banner> Banners => Set<Banner>();
 
     // =========================================================================
     // Cấu hình Warning & Options
@@ -74,6 +75,47 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
             // Đánh index để tìm kiếm theo tên nhanh hơn
             entity.HasIndex(c => c.Name)
                   .HasDatabaseName("IX_Categories_Name");
+        });
+
+        // --------------------------------------------------------------------
+        // Banner (Quản trị Banner quảng bá động)
+        // --------------------------------------------------------------------
+        modelBuilder.Entity<Banner>(entity =>
+        {
+            entity.ToTable("Banners");
+
+            entity.HasKey(b => b.Id);
+
+            entity.Property(b => b.Title)
+                  .IsRequired()
+                  .HasMaxLength(250);
+
+            entity.Property(b => b.BadgeText)
+                  .HasMaxLength(150);
+
+            entity.Property(b => b.Subtitle)
+                  .HasMaxLength(500);
+
+            entity.Property(b => b.ImageUrl)
+                  .IsRequired()
+                  .HasMaxLength(500);
+
+            entity.Property(b => b.ButtonText)
+                  .HasMaxLength(100);
+
+            entity.Property(b => b.ActionType)
+                  .IsRequired()
+                  .HasMaxLength(50)
+                  .HasDefaultValue("NONE");
+
+            entity.Property(b => b.ActionValue)
+                  .HasMaxLength(250);
+
+            entity.Property(b => b.DisplayOrder)
+                  .HasDefaultValue(0);
+
+            entity.Property(b => b.IsActive)
+                  .HasDefaultValue(true);
         });
 
         // --------------------------------------------------------------------

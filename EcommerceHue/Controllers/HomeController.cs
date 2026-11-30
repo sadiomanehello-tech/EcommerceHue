@@ -59,6 +59,14 @@ public class HomeController(
             .ThenBy(c => c.Id)
             .ToListAsync();
 
+        // 1.1. Lấy danh sách Banner quảng bá động đang kích hoạt trên trang chủ
+        var banners = await context.Banners
+            .AsNoTracking()
+            .Where(b => b.IsActive)
+            .OrderBy(b => b.DisplayOrder)
+            .ThenBy(b => b.Id)
+            .ToListAsync();
+
         // 2. Thống kê số lượng sản phẩm theo từng danh mục đang kích hoạt
         var categoryCounts = await context.Products
             .AsNoTracking()
@@ -196,6 +204,7 @@ public class HomeController(
 
         var viewModel = new HomeIndexViewModel
         {
+            Banners                = banners,
             Products               = products,
             Categories             = categories,
             CategoryProductCounts  = categoryCounts,
