@@ -186,7 +186,7 @@ app.Use(async (context, next) =>
         return;
     }
 
-    // Kiểm tra nếu chưa nhập Passcode "DoAnDiem10", lập tức đá văng về trang khóa lồng đèn
+    // Kiểm tra nếu chưa nhập Passcode "diem10doan", lập tức đá văng về trang khóa lồng đèn
     if (context.Session.GetString("Staging_Authenticated") == null)
     {
         context.Response.Redirect("/Account/StagingLogin");

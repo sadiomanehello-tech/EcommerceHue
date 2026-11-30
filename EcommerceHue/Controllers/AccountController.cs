@@ -21,10 +21,12 @@ public class AccountController(
     EcommerceContext context,
     ILogger<AccountController> logger,
     IEmailService emailService,
-    DatabaseBackupService backupService) : Controller
+    DatabaseBackupService backupService,
+    IConfiguration configuration) : Controller
 {
     private readonly IEmailService _emailService = emailService;
     private readonly DatabaseBackupService _backupService = backupService;
+    private readonly IConfiguration _configuration = configuration;
 
     // =========================================================================
     // ĐĂNG KÝ – GET /Account/Register
@@ -627,7 +629,14 @@ public class AccountController(
     [IgnoreAntiforgeryToken]
     public IActionResult StagingLogin(string accessPassword)
     {
-        if (!string.IsNullOrEmpty(accessPassword) && accessPassword.Trim() == "DoAnDiem10")
+        // Ưu tiên đọc từ cấu hình/biến môi trường trên Render, mặc định là diem10doan
+        var expectedPassword = _configuration["Staging:Password"]
+                            ?? _configuration["StagingPassword"]
+                            ?? Environment.GetEnvironmentVariable("Staging__Password")
+                            ?? Environment.GetEnvironmentVariable("StagingPassword")
+                            ?? "diem10doan";
+
+        if (!string.IsNullOrEmpty(accessPassword) && accessPassword.Trim() == expectedPassword.Trim())
         {
             HttpContext.Session.SetString("Staging_Authenticated", "true");
             return RedirectToAction("Index", "Home");
