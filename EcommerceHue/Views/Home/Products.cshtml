@@ -6,8 +6,9 @@
     ViewData["Description"] = "Khám phá toàn bộ đặc sản cố đô Huế chính gốc: mè xửng, tôm chua, trà cung đình, nem tré... lọc theo danh mục, khoảng giá và sắp xếp dễ dàng.";
 
     var activeCategories = Model.Categories.ToList();
-    var firstFallbackImage = Model.CategoryImages.Values.FirstOrDefault(u => !string.IsNullOrWhiteSpace(u) && u != "/images/placeholder.jpg")
-        ?? "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=400&h=400&fit=crop&q=80";
+    var allProductsImage = !string.IsNullOrWhiteSpace(Model.AllProductsImageUrl)
+        ? Model.AllProductsImageUrl
+        : "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&h=600&fit=crop&q=80";
 }
 
 @Html.AntiForgeryToken()
@@ -30,7 +31,7 @@
                asp-route-searchString="@Model.SearchString"
                class="hue-circle-cat-item text-decoration-none @(Model.SelectedCategoryId == null ? "active" : "")">
                 <div class="hue-circle-avatar shadow-sm">
-                    <img src="@firstFallbackImage" alt="Tất cả sản phẩm" onerror="this.src='/images/placeholder.jpg'" />
+                    <img src="@allProductsImage" alt="Tất cả sản phẩm" onerror="this.src='/images/placeholder.jpg'" />
                 </div>
                 <span class="hue-circle-label">Tất cả sản phẩm</span>
                 <small class="text-muted">(@Model.TotalAllProductsCount)</small>

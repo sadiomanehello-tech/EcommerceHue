@@ -301,6 +301,19 @@ public class HomeController(
 
         var totalAllCount = activeProductsSnapshot.Count;
 
+        // Lấy ảnh của Banner đầu tiên đang hoạt động (IsActive == true) làm ảnh đại diện cho mục 'Tất cả sản phẩm'
+        var firstBannerImageUrl = await context.Banners
+            .AsNoTracking()
+            .Where(b => b.IsActive && !string.IsNullOrEmpty(b.ImageUrl))
+            .OrderBy(b => b.DisplayOrder)
+            .ThenBy(b => b.Id)
+            .Select(b => b.ImageUrl)
+            .FirstOrDefaultAsync();
+
+        var allProductsImageUrl = !string.IsNullOrWhiteSpace(firstBannerImageUrl)
+            ? firstBannerImageUrl
+            : "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&h=600&fit=crop&q=80";
+
         // Truy vấn sản phẩm gốc
         var query = context.Products
             .AsNoTracking()
@@ -377,6 +390,7 @@ public class HomeController(
             Categories = categories,
             CategoryProductCounts = categoryCounts,
             CategoryImages = categoryImages,
+            AllProductsImageUrl = allProductsImageUrl,
             TotalAllProductsCount = totalAllCount,
             SearchString = searchString?.Trim(),
             SelectedCategoryId = categoryId,

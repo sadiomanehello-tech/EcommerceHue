@@ -17,6 +17,9 @@ public sealed class ProductsPageViewModel
     /// <summary>Ảnh đại diện cho từng danh mục (ưu tiên Category.ImageUrl, dự phòng ảnh sản phẩm đầu tiên)</summary>
     public Dictionary<int, string> CategoryImages { get; set; } = [];
 
+    /// <summary>Ảnh đại diện riêng cho mục 'Tất cả sản phẩm' (lấy từ Banner đầu tiên đang hoạt động)</summary>
+    public string AllProductsImageUrl { get; set; } = "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&h=600&fit=crop&q=80";
+
     /// <summary>Tổng số sản phẩm đang kinh doanh</summary>
     public int TotalAllProductsCount { get; set; }
 
