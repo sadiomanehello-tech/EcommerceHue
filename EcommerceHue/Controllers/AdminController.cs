@@ -805,6 +805,7 @@ namespace EcommerceHue.Controllers
                         c.Id,
                         c.Name,
                         c.Description,
+                        c.ImageUrl,
                         c.DisplayOrder,
                         c.IsActive,
                         ProductCount = c.Products.Count()
@@ -861,11 +862,11 @@ namespace EcommerceHue.Controllers
         }
 
         /// <summary>
-        /// Cập nhật tên danh mục, mô tả và thứ tự hiển thị.
+        /// Cập nhật tên danh mục, mô tả, thứ tự hiển thị và ảnh đại diện.
         /// Tự động sao lưu database lên Supabase Storage.
         /// </summary>
         [HttpPost("/Admin/Categories/Update")]
-        public async Task<IActionResult> UpdateCategory(int id, string name, string? description, int? displayOrder)
+        public async Task<IActionResult> UpdateCategory(int id, string name, string? description, int? displayOrder, string? imageUrl, IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return StatusCode(403);
 
@@ -890,6 +891,32 @@ namespace EcommerceHue.Controllers
                     return Json(new { success = false, message = $"Tên danh mục '{cleanName}' đã trùng với một danh mục khác." });
                 }
 
+                // Xử lý ảnh đại diện danh mục (ưu tiên file tải lên Supabase Storage)
+                if (imageFile != null && imageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(imageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        category.ImageUrl = uploadedUrl;
+                    }
+                }
+                else if (imageUrl != null)
+                {
+                    var trimmedUrl = imageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Json(new { success = false, message = "⚠️ Đường dẫn 'blob:' là liên kết tạm của trình duyệt. Vui lòng chọn tệp ảnh từ máy tính!" });
+                    }
+                    if (!string.IsNullOrEmpty(trimmedUrl))
+                    {
+                        category.ImageUrl = NormalizeImageUrl(trimmedUrl) ?? trimmedUrl;
+                    }
+                    else
+                    {
+                        category.ImageUrl = null;
+                    }
+                }
+
                 var oldName = category.Name;
                 category.Name = cleanName;
                 if (description != null)
@@ -910,7 +937,7 @@ namespace EcommerceHue.Controllers
                 return Json(new
                 {
                     success = true,
-                    category = new { category.Id, category.Name, category.Description, category.DisplayOrder, category.IsActive },
+                    category = new { category.Id, category.Name, category.Description, category.ImageUrl, category.DisplayOrder, category.IsActive },
                     message = $"Đã cập nhật danh mục '{category.Name}' thành công!"
                 });
             }
@@ -977,7 +1004,7 @@ namespace EcommerceHue.Controllers
         [HttpPost("/Admin/Categories/Create")]
         [HttpPost("/Admin/Categories/QuickCreate")]
         [HttpPost("/Admin/QuickCreateCategory")]
-        public async Task<IActionResult> QuickCreateCategory(string name, string? description, int? displayOrder)
+        public async Task<IActionResult> QuickCreateCategory(string name, string? description, int? displayOrder, string? imageUrl, IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return StatusCode(403);
             if (string.IsNullOrWhiteSpace(name))
@@ -994,9 +1021,24 @@ namespace EcommerceHue.Controllers
                     return Json(new
                     {
                         success = true,
-                        category = new { existing.Id, existing.Name },
+                        category = new { existing.Id, existing.Name, existing.ImageUrl },
                         message = $"Danh mục '{existing.Name}' đã tồn tại sẵn trong hệ thống!"
                     });
+                }
+
+                string? resolvedImageUrl = null;
+                if (imageFile != null && imageFile.Length > 0)
+                {
+                    resolvedImageUrl = await _backupService.UploadPublicImageAsync(imageFile);
+                }
+                else if (!string.IsNullOrWhiteSpace(imageUrl))
+                {
+                    var trimmedUrl = imageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Json(new { success = false, message = "⚠️ Đường dẫn 'blob:' là liên kết tạm của trình duyệt. Vui lòng chọn tệp ảnh từ máy tính!" });
+                    }
+                    resolvedImageUrl = NormalizeImageUrl(trimmedUrl) ?? trimmedUrl;
                 }
 
                 var maxOrder = await _context.Categories.MaxAsync(c => (int?)c.DisplayOrder) ?? 0;
@@ -1004,6 +1046,7 @@ namespace EcommerceHue.Controllers
                 {
                     Name = cleanName,
                     Description = !string.IsNullOrWhiteSpace(description) ? description.Trim() : $"Đặc sản thuộc nhóm {cleanName}",
+                    ImageUrl = resolvedImageUrl,
                     DisplayOrder = displayOrder.HasValue ? displayOrder.Value : (maxOrder + 1),
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -1018,7 +1061,7 @@ namespace EcommerceHue.Controllers
                 return Json(new
                 {
                     success = true,
-                    category = new { category.Id, category.Name, category.DisplayOrder, category.IsActive },
+                    category = new { category.Id, category.Name, category.ImageUrl, category.DisplayOrder, category.IsActive },
                     message = $"Đã tạo thành công danh mục mới '{category.Name}'!"
                 });
             }

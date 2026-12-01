@@ -14,6 +14,9 @@ public sealed class ProductsPageViewModel
     /// <summary>Số lượng sản phẩm theo từng danh mục</summary>
     public Dictionary<int, int> CategoryProductCounts { get; set; } = [];
 
+    /// <summary>Ảnh đại diện cho từng danh mục (ưu tiên Category.ImageUrl, dự phòng ảnh sản phẩm đầu tiên)</summary>
+    public Dictionary<int, string> CategoryImages { get; set; } = [];
+
     /// <summary>Tổng số sản phẩm đang kinh doanh</summary>
     public int TotalAllProductsCount { get; set; }
 
@@ -28,6 +31,9 @@ public sealed class ProductsPageViewModel
 
     /// <summary>Khoảng giá đang chọn: all, under50, 50to150, 150to300, over300</summary>
     public string PriceRange { get; set; } = "all";
+
+    /// <summary>Chỉ hiển thị sản phẩm đang giảm giá</summary>
+    public bool OnlyDiscounted { get; set; }
 
     /// <summary>Tiêu chí sắp xếp: newest, price_asc, price_desc</summary>
     public string SortOrder { get; set; } = "newest";

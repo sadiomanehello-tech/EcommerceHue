@@ -243,7 +243,7 @@ public class HomeController(
     /// Trang danh sách sản phẩm đặc sản Huế chuyên biệt với dải danh mục tròn, bộ lọc khoảng giá và sắp xếp.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Products(string? searchString, int? categoryId, string? priceRange, string? sortOrder)
+    public async Task<IActionResult> Products(string? searchString, int? categoryId, string? priceRange, string? sortOrder, bool onlyDiscounted = false)
     {
         try
         {
@@ -265,17 +265,41 @@ public class HomeController(
             .ThenBy(c => c.Id)
             .ToListAsync();
 
-        // Đếm số lượng sản phẩm theo từng danh mục
-        var categoryCounts = await context.Products
+        // Đếm số lượng sản phẩm theo từng danh mục và lấy ảnh sản phẩm đầu tiên làm dự phòng cho danh mục
+        var activeProductsSnapshot = await context.Products
             .AsNoTracking()
             .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive))
-            .GroupBy(p => p.CategoryId)
-            .Select(g => new { CategoryId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.CategoryId, x => x.Count);
+            .OrderBy(p => p.Id)
+            .Select(p => new { p.CategoryId, p.ImageUrl })
+            .ToListAsync();
 
-        var totalAllCount = await context.Products
-            .AsNoTracking()
-            .CountAsync(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
+        var categoryCounts = activeProductsSnapshot
+            .GroupBy(p => p.CategoryId)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var firstProductImageByCat = activeProductsSnapshot
+            .Where(p => !string.IsNullOrWhiteSpace(p.ImageUrl))
+            .GroupBy(p => p.CategoryId)
+            .ToDictionary(g => g.Key, g => g.First().ImageUrl!);
+
+        var categoryImages = new Dictionary<int, string>();
+        foreach (var cat in categories)
+        {
+            if (!string.IsNullOrWhiteSpace(cat.ImageUrl))
+            {
+                categoryImages[cat.Id] = cat.ImageUrl;
+            }
+            else if (firstProductImageByCat.TryGetValue(cat.Id, out var fallbackImg))
+            {
+                categoryImages[cat.Id] = fallbackImg;
+            }
+            else
+            {
+                categoryImages[cat.Id] = "/images/placeholder.jpg";
+            }
+        }
+
+        var totalAllCount = activeProductsSnapshot.Count;
 
         // Truy vấn sản phẩm gốc
         var query = context.Products
@@ -336,6 +360,13 @@ public class HomeController(
             }
         }
 
+        if (onlyDiscounted)
+        {
+            sortedProducts = sortedProducts
+                .Where(p => p.OriginalPrice.HasValue && p.OriginalPrice.Value > p.Price)
+                .ToList();
+        }
+
         var selectedCategoryName = categoryId.HasValue && categoryId.Value > 0
             ? categories.FirstOrDefault(c => c.Id == categoryId.Value)?.Name
             : null;
@@ -345,11 +376,13 @@ public class HomeController(
             Products = sortedProducts,
             Categories = categories,
             CategoryProductCounts = categoryCounts,
+            CategoryImages = categoryImages,
             TotalAllProductsCount = totalAllCount,
             SearchString = searchString?.Trim(),
             SelectedCategoryId = categoryId,
             SelectedCategoryName = selectedCategoryName,
             PriceRange = normalizedPriceRange,
+            OnlyDiscounted = onlyDiscounted,
             SortOrder = normalizedSortOrder
         };
 

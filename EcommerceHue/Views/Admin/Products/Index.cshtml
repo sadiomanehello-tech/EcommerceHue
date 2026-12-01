@@ -601,6 +601,14 @@
                   <i class="bi bi-plus-lg me-1"></i> Tạo Danh Mục
                 </button>
               </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Ảnh đại diện (URL trực tuyến)</label>
+                <input type="url" id="newCatImageUrl" class="form-control form-control-sm" placeholder="https://..." />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Hoặc tải ảnh từ máy tính (Supabase Storage)</label>
+                <input type="file" id="newCatImageFile" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm" />
+              </div>
             </div>
           </form>
         </div>
@@ -1227,6 +1235,8 @@
             `;
 
             const safeName = cat.name.replace(/'/g, "\\'");
+            const safeImgUrl = (cat.imageUrl || '').replace(/"/g, '&quot;');
+            const thumbUrl = cat.imageUrl ? cat.imageUrl : '/images/placeholder.jpg';
 
             html += `
                 <tr id="cat-row-${cat.id}">
@@ -1234,12 +1244,20 @@
                         <span class="badge bg-light text-dark border px-2 py-1">${cat.displayOrder || 0}</span>
                     </td>
                     <td>
-                        <div id="cat-view-${cat.id}">
-                            <span class="fw-bold text-dark fs-6">${cat.name}</span>
-                            <span class="badge bg-primary-subtle text-primary border ms-2 small" title="Số sản phẩm liên kết">
-                                <i class="bi bi-box-seam me-1"></i>${cat.productCount} sản phẩm
-                            </span>
-                            ${cat.description ? `<div class="small text-muted text-truncate mt-1" style="max-width: 320px;" title="${cat.description}">${cat.description}</div>` : ''}
+                        <div id="cat-view-${cat.id}" class="d-flex align-items-center gap-2">
+                            <img src="${thumbUrl}" alt="${safeName}"
+                                 class="rounded-circle border object-fit-cover flex-shrink-0 shadow-xs"
+                                 style="width: 40px; height: 40px;"
+                                 onerror="this.src='/images/placeholder.jpg'" />
+                            <div>
+                                <div>
+                                    <span class="fw-bold text-dark fs-6">${cat.name}</span>
+                                    <span class="badge bg-primary-subtle text-primary border ms-2 small" title="Số sản phẩm liên kết">
+                                        <i class="bi bi-box-seam me-1"></i>${cat.productCount} sản phẩm
+                                    </span>
+                                </div>
+                                ${cat.description ? `<div class="small text-muted text-truncate mt-1" style="max-width: 280px;" title="${cat.description}">${cat.description}</div>` : ''}
+                            </div>
                         </div>
                         <div id="cat-edit-${cat.id}" class="d-none mt-1">
                             <div class="row g-1 align-items-center">
@@ -1248,6 +1266,12 @@
                                 </div>
                                 <div class="col-4">
                                     <input type="number" id="edit-cat-order-${cat.id}" class="form-control form-control-sm" value="${cat.displayOrder || 0}" placeholder="Thứ tự" title="Thứ tự hiển thị" />
+                                </div>
+                                <div class="col-6 mt-1">
+                                    <input type="url" id="edit-cat-img-url-${cat.id}" class="form-control form-control-sm" value="${safeImgUrl}" placeholder="URL ảnh đại diện..." />
+                                </div>
+                                <div class="col-6 mt-1">
+                                    <input type="file" id="edit-cat-img-file-${cat.id}" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm" title="Hoặc tải ảnh từ máy tính" />
                                 </div>
                                 <div class="col-12 mt-1 d-flex gap-1">
                                     <button type="button" class="btn btn-success btn-sm py-0 px-2" style="font-size: 0.75rem;" onclick="saveEditCategory(${cat.id})">
@@ -1288,6 +1312,8 @@
         event.preventDefault();
         const inputName = document.getElementById('newCatName');
         const inputOrder = document.getElementById('newCatDisplayOrder');
+        const inputImgUrl = document.getElementById('newCatImageUrl');
+        const inputImgFile = document.getElementById('newCatImageFile');
         const btn = document.getElementById('btnSubmitNewCat');
         if (!inputName || !inputName.value.trim()) return;
 
@@ -1300,6 +1326,12 @@
         const formData = new FormData();
         formData.append('name', inputName.value.trim());
         formData.append('displayOrder', inputOrder ? inputOrder.value : 0);
+        if (inputImgUrl && inputImgUrl.value.trim()) {
+            formData.append('imageUrl', inputImgUrl.value.trim());
+        }
+        if (inputImgFile && inputImgFile.files && inputImgFile.files.length > 0) {
+            formData.append('imageFile', inputImgFile.files[0]);
+        }
 
         try {
             const res = await fetch('/Admin/Categories/Create', {
@@ -1312,6 +1344,8 @@
                 showCategoryAlert(`✅ ${data.message}`, 'success');
                 inputName.value = '';
                 if (inputOrder) inputOrder.value = '0';
+                if (inputImgUrl) inputImgUrl.value = '';
+                if (inputImgFile) inputImgFile.value = '';
                 await loadCategoriesForModal();
             } else {
                 showCategoryAlert(`❌ ${data.message}`, 'danger');
@@ -1373,10 +1407,12 @@
         }
     }
 
-    // Lưu chỉnh sửa tên danh mục
+    // Lưu chỉnh sửa tên danh mục và ảnh đại diện
     async function saveEditCategory(id) {
         const inputName = document.getElementById(`edit-cat-name-${id}`);
         const inputOrder = document.getElementById(`edit-cat-order-${id}`);
+        const inputImgUrl = document.getElementById(`edit-cat-img-url-${id}`);
+        const inputImgFile = document.getElementById(`edit-cat-img-file-${id}`);
         if (!inputName || !inputName.value.trim()) {
             alert('Tên danh mục không được để trống.');
             return;
@@ -1386,6 +1422,10 @@
         formData.append('id', id);
         formData.append('name', inputName.value.trim());
         if (inputOrder) formData.append('displayOrder', inputOrder.value);
+        if (inputImgUrl) formData.append('imageUrl', inputImgUrl.value.trim());
+        if (inputImgFile && inputImgFile.files && inputImgFile.files.length > 0) {
+            formData.append('imageFile', inputImgFile.files[0]);
+        }
 
         try {
             const res = await fetch('/Admin/Categories/Update', {
