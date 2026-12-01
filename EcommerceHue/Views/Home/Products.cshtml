@@ -13,65 +13,71 @@
 @Html.AntiForgeryToken()
 
 <!-- ============================================================
-     DẢI DANH MỤC ĐẶC SẢN DẠNG VÒNG TRÒN TỰ ĐỘNG TRƯỢT NGANG
+     DẢI DANH MỤC ĐẶC SẢN DẠNG VÒNG TRÒN THÔNG MINH (TỐI ĐA 5 MỤC/KHUNG)
      ============================================================ -->
-<section class="hue-circle-marquee-section rounded-4 bg-white shadow-sm border p-3 mb-4" aria-label="Danh mục đặc sản trượt ngang">
-    <div class="hue-marquee-viewport">
-        <div class="hue-marquee-track">
-            @for (int pass = 0; pass < 2; pass++)
+<section class="hue-circle-carousel-section rounded-4 bg-white shadow-sm border p-3 mb-4 position-relative" id="hueCategoryCarousel" aria-label="Danh mục đặc sản">
+    <button type="button" class="hue-cat-nav-btn hue-cat-prev d-none" id="catPrevBtn" aria-label="Xem danh mục trước" title="Lướt sang trái">
+        &#8249;
+    </button>
+
+    <div class="hue-cat-viewport" id="catViewport">
+        <div class="hue-cat-track" id="catTrack">
+            <!-- Mục: Tất cả sản phẩm -->
+            <a asp-action="Products"
+               asp-route-priceRange="@Model.PriceRange"
+               asp-route-onlyDiscounted="@Model.OnlyDiscounted"
+               asp-route-sortOrder="@Model.SortOrder"
+               asp-route-searchString="@Model.SearchString"
+               class="hue-circle-cat-item text-decoration-none @(Model.SelectedCategoryId == null ? "active" : "")">
+                <div class="hue-circle-avatar shadow-sm">
+                    <img src="@firstFallbackImage" alt="Tất cả sản phẩm" onerror="this.src='/images/placeholder.jpg'" />
+                </div>
+                <span class="hue-circle-label">Tất cả sản phẩm</span>
+                <small class="text-muted">(@Model.TotalAllProductsCount)</small>
+            </a>
+
+            <!-- Toàn bộ danh mục đang hoạt động (IsActive == true) - Render duy nhất 1 lần -->
+            @foreach (var category in activeCategories)
             {
-                <!-- Mục: Tất cả sản phẩm -->
+                var isSelected = Model.SelectedCategoryId == category.Id;
+                var count = Model.CategoryProductCounts.GetValueOrDefault(category.Id, 0);
+                var imgUrl = Model.CategoryImages.GetValueOrDefault(category.Id, "/images/placeholder.jpg");
+
                 <a asp-action="Products"
+                   asp-route-categoryId="@category.Id"
                    asp-route-priceRange="@Model.PriceRange"
                    asp-route-onlyDiscounted="@Model.OnlyDiscounted"
                    asp-route-sortOrder="@Model.SortOrder"
                    asp-route-searchString="@Model.SearchString"
-                   class="hue-circle-cat-item text-decoration-none @(Model.SelectedCategoryId == null ? "active" : "")">
+                   class="hue-circle-cat-item text-decoration-none @(isSelected ? "active" : "")">
                     <div class="hue-circle-avatar shadow-sm">
-                        <img src="@firstFallbackImage" alt="Tất cả sản phẩm" onerror="this.src='/images/placeholder.jpg'" />
+                        <img src="@imgUrl" alt="@category.Name" onerror="this.src='/images/placeholder.jpg'" />
                     </div>
-                    <span class="hue-circle-label">Tất cả sản phẩm</span>
-                    <small class="text-muted">(@Model.TotalAllProductsCount)</small>
+                    <span class="hue-circle-label">@category.Name</span>
+                    <small class="text-muted">(@count)</small>
                 </a>
-
-                <!-- Toàn bộ danh mục đang hoạt động (IsActive == true) -->
-                @foreach (var category in activeCategories)
-                {
-                    var isSelected = Model.SelectedCategoryId == category.Id;
-                    var count = Model.CategoryProductCounts.GetValueOrDefault(category.Id, 0);
-                    var imgUrl = Model.CategoryImages.GetValueOrDefault(category.Id, "/images/placeholder.jpg");
-
-                    <a asp-action="Products"
-                       asp-route-categoryId="@category.Id"
-                       asp-route-priceRange="@Model.PriceRange"
-                       asp-route-onlyDiscounted="@Model.OnlyDiscounted"
-                       asp-route-sortOrder="@Model.SortOrder"
-                       asp-route-searchString="@Model.SearchString"
-                       class="hue-circle-cat-item text-decoration-none @(isSelected ? "active" : "")">
-                        <div class="hue-circle-avatar shadow-sm">
-                            <img src="@imgUrl" alt="@category.Name" onerror="this.src='/images/placeholder.jpg'" />
-                        </div>
-                        <span class="hue-circle-label">@category.Name</span>
-                        <small class="text-muted">(@count)</small>
-                    </a>
-                }
             }
         </div>
     </div>
+
+    <button type="button" class="hue-cat-nav-btn hue-cat-next d-none" id="catNextBtn" aria-label="Xem danh mục tiếp theo" title="Lướt sang phải">
+        &#8250;
+    </button>
 </section>
 
 <!-- ============================================================
-     THANH BREADCRUMB + BỘ ĐẾM + TÌM KIẾM + SẮP XẾP GỌN GÀNG
+     THANH TIÊU ĐỀ + BỘ ĐẾM (TRÁI) | TÌM KIẾM (GIỮA) | SẮP XẾP (PHẢI)
      ============================================================ -->
 <section class="card rounded-4 shadow-sm border-0 p-3 mb-4 bg-white">
-    <div class="row g-3 align-items-center justify-content-between">
-        <div class="col-lg-5">
-            <nav aria-label="breadcrumb" class="mb-1">
-                <ol class="breadcrumb mb-0 small">
-                    <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none text-muted">Trang chủ</a></li>
-                    <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">Sản phẩm đặc sản</li>
-                </ol>
-            </nav>
+    <form asp-action="Products" method="get" class="row g-3 align-items-center">
+        @if (Model.SelectedCategoryId.HasValue)
+        {
+            <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
+        }
+        <input type="hidden" name="priceRange" value="@Model.PriceRange" />
+        <input type="hidden" name="onlyDiscounted" value="@Model.OnlyDiscounted.ToString().ToLowerInvariant()" />
+
+        <div class="col-lg-4">
             <div class="d-flex flex-wrap align-items-baseline gap-2">
                 <h1 class="h5 fw-bold text-dark mb-0">
                     @(Model.SelectedCategoryName ?? "Tất cả đặc sản Huế")
@@ -82,38 +88,27 @@
             </div>
         </div>
 
-        <div class="col-lg-7">
-            <form asp-action="Products" method="get" class="row g-2 align-items-center justify-content-lg-end">
-                @if (Model.SelectedCategoryId.HasValue)
-                {
-                    <input type="hidden" name="categoryId" value="@Model.SelectedCategoryId" />
-                }
-                <input type="hidden" name="priceRange" value="@Model.PriceRange" />
-                <input type="hidden" name="onlyDiscounted" value="@Model.OnlyDiscounted.ToString().ToLowerInvariant()" />
-
-                <div class="col-sm-7">
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-light border-end-0">🔍</span>
-                        <input type="text" name="searchString" value="@Model.SearchString"
-                               class="form-control border-start-0"
-                               placeholder="Tìm tên món đặc sản..." />
-                        <button type="submit" class="btn btn-warning fw-semibold text-dark px-3">Lọc</button>
-                    </div>
-                </div>
-
-                <div class="col-sm-5">
-                    <div class="input-group input-group-sm">
-                        <label class="input-group-text bg-light fw-semibold" for="sortOrderSelect">Sắp xếp</label>
-                        <select id="sortOrderSelect" name="sortOrder" class="form-select" onchange="this.form.submit()">
-                            <option value="newest" selected="@(Model.SortOrder == "newest")">✨ Mới nhất</option>
-                            <option value="price_asc" selected="@(Model.SortOrder == "price_asc")">📈 Giá tăng dần</option>
-                            <option value="price_desc" selected="@(Model.SortOrder == "price_desc")">📉 Giá giảm dần</option>
-                        </select>
-                    </div>
-                </div>
-            </form>
+        <div class="col-lg-5 col-md-7">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0">🔍</span>
+                <input type="text" name="searchString" value="@Model.SearchString"
+                       class="form-control border-start-0"
+                       placeholder="Tìm tên món đặc sản..." />
+                <button type="submit" class="btn btn-warning fw-semibold text-dark px-3">Lọc</button>
+            </div>
         </div>
-    </div>
+
+        <div class="col-lg-3 col-md-5">
+            <div class="input-group input-group-sm">
+                <label class="input-group-text bg-light fw-semibold" for="sortOrderSelect">Sắp xếp</label>
+                <select id="sortOrderSelect" name="sortOrder" class="form-select" onchange="this.form.submit()">
+                    <option value="newest" selected="@(Model.SortOrder == "newest")">✨ Mới nhất</option>
+                    <option value="price_asc" selected="@(Model.SortOrder == "price_asc")">📈 Giá tăng dần</option>
+                    <option value="price_desc" selected="@(Model.SortOrder == "price_desc")">📉 Giá giảm dần</option>
+                </select>
+            </div>
+        </div>
+    </form>
 </section>
 
 <!-- ============================================================
@@ -332,36 +327,29 @@
 
 @section Styles {
 <style>
-    .hue-circle-marquee-section {
+    .hue-circle-carousel-section {
         border-color: #f0e6d8 !important;
+        padding-left: 44px !important;
+        padding-right: 44px !important;
     }
-    .hue-marquee-viewport {
+    .hue-cat-viewport {
         overflow: hidden;
         width: 100%;
-        position: relative;
         padding: 6px 0;
     }
-    .hue-marquee-track {
+    .hue-cat-track {
         display: flex;
         align-items: flex-start;
-        gap: 24px;
-        width: max-content;
-        animation: hueCategoryMarquee 32s linear infinite;
+        --visible-cats: 5;
+        transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+        will-change: transform;
     }
-    .hue-marquee-viewport:hover .hue-marquee-track {
-        animation-play-state: paused;
-    }
-    @@keyframes hueCategoryMarquee {
-        0% {
-            transform: translateX(0);
-        }
-        100% {
-            transform: translateX(-50%);
-        }
+    .hue-cat-track.is-centered {
+        justify-content: center;
     }
     .hue-circle-cat-item {
-        width: 108px;
-        flex-shrink: 0;
+        flex: 0 0 calc(100% / var(--visible-cats));
+        padding: 0 8px;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -369,6 +357,42 @@
         color: #4b5563;
         transition: transform .2s ease, color .2s ease;
     }
+    @@media (max-width: 991.98px) {
+        .hue-cat-track { --visible-cats: 4; }
+    }
+    @@media (max-width: 767.98px) {
+        .hue-cat-track { --visible-cats: 3; }
+    }
+    @@media (max-width: 479.98px) {
+        .hue-cat-track { --visible-cats: 2; }
+    }
+    .hue-cat-nav-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1px solid #e5d8c8;
+        background: #fff;
+        color: #7b2d00;
+        font-size: 1.35rem;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 4;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        transition: background-color .15s ease, color .15s ease;
+    }
+    .hue-cat-nav-btn:hover {
+        background-color: #ffc107;
+        border-color: #ffc107;
+        color: #212529;
+    }
+    .hue-cat-prev { left: 8px; }
+    .hue-cat-next { right: 8px; }
     .hue-circle-cat-item:hover {
         transform: translateY(-4px);
         color: #b5451b;
@@ -447,6 +471,110 @@
 
 @section Scripts {
 <script>
+// ============================================================================
+// DẢI DANH MỤC TRÒN THÔNG MINH (KHÔNG TRÙNG LẶP, LƯỚT GỐI ĐẦU 2 MỤC / 3 GIÂY)
+// ============================================================================
+(function initCategoryCarousel() {
+    const container = document.getElementById('hueCategoryCarousel');
+    const viewport = document.getElementById('catViewport');
+    const track = document.getElementById('catTrack');
+    const prevBtn = document.getElementById('catPrevBtn');
+    const nextBtn = document.getElementById('catNextBtn');
+    if (!container || !viewport || !track) return;
+
+    const items = Array.from(track.querySelectorAll('.hue-circle-cat-item'));
+    let currentIndex = 0;
+    let timerId = null;
+    let isHovered = false;
+
+    function getVisibleCount() {
+        const w = window.innerWidth;
+        if (w < 480) return 2;
+        if (w < 768) return 3;
+        if (w < 992) return 4;
+        return 5;
+    }
+
+    function applyTransform() {
+        const visibleCount = getVisibleCount();
+        const maxIndex = Math.max(0, items.length - visibleCount);
+
+        if (maxIndex === 0) {
+            currentIndex = 0;
+            track.style.transform = 'translateX(0)';
+            track.classList.add('is-centered');
+            if (prevBtn) prevBtn.classList.add('d-none');
+            if (nextBtn) nextBtn.classList.add('d-none');
+            stopAutoSlide();
+            return;
+        }
+
+        track.classList.remove('is-centered');
+        if (prevBtn) prevBtn.classList.remove('d-none');
+        if (nextBtn) nextBtn.classList.remove('d-none');
+
+        if (currentIndex > maxIndex) currentIndex = maxIndex;
+        const itemWidth = items[0].getBoundingClientRect().width;
+        track.style.transform = `translateX(-${currentIndex * itemWidth}px)`;
+    }
+
+    function slideNext() {
+        const visibleCount = getVisibleCount();
+        const maxIndex = Math.max(0, items.length - visibleCount);
+        if (maxIndex === 0) return;
+
+        if (currentIndex >= maxIndex) {
+            currentIndex = 0;
+        } else {
+            currentIndex = Math.min(currentIndex + 2, maxIndex);
+        }
+        applyTransform();
+    }
+
+    function slidePrev() {
+        const visibleCount = getVisibleCount();
+        const maxIndex = Math.max(0, items.length - visibleCount);
+        if (maxIndex === 0) return;
+
+        if (currentIndex <= 0) {
+            currentIndex = maxIndex;
+        } else {
+            currentIndex = Math.max(currentIndex - 2, 0);
+        }
+        applyTransform();
+    }
+
+    function startAutoSlide() {
+        stopAutoSlide();
+        const maxIndex = Math.max(0, items.length - getVisibleCount());
+        if (maxIndex === 0 || isHovered) return;
+        timerId = setInterval(slideNext, 3000);
+    }
+
+    function stopAutoSlide() {
+        if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+    }
+
+    container.addEventListener('mouseenter', () => {
+        isHovered = true;
+        stopAutoSlide();
+    });
+    container.addEventListener('mouseleave', () => {
+        isHovered = false;
+        startAutoSlide();
+    });
+
+    if (prevBtn) prevBtn.addEventListener('click', () => { slidePrev(); startAutoSlide(); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { slideNext(); startAutoSlide(); });
+    window.addEventListener('resize', () => { applyTransform(); startAutoSlide(); });
+
+    applyTransform();
+    startAutoSlide();
+})();
+
 async function addToCart(btn) {
     const productId = btn.dataset.productId;
     const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
