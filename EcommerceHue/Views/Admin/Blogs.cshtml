@@ -1,0 +1,562 @@
+@model IEnumerable<EcommerceHue.Models.BlogPost>
+@using System.Text.Json
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Quản lý Blog & Cẩm nang Cố Đô";
+    var blogList = Model?.ToList() ?? new List<EcommerceHue.Models.BlogPost>();
+    var totalBlogs = blogList.Count;
+    var publishedBlogs = blogList.Count(b => b.IsPublished);
+    var hiddenBlogs = blogList.Count(b => !b.IsPublished);
+    var featuredBlogs = blogList.Count(b => b.IsFeatured);
+
+    var categories = new[]
+    {
+        "Văn hóa & Ẩm thực Huế",
+        "Cẩm nang quà biếu",
+        "Bí quyết thưởng thức",
+        "Tin tức cửa hàng"
+    };
+}
+
+<!-- NHÚNG BOOTSTRAP ICONS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+<div class="container-fluid mt-4">
+    <!-- TIÊU ĐỀ TRANG & CỤM NÚT ĐIỀU HƯỚNG ADMIN ĐỒNG BỘ -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h3 class="fw-bold text-dark mb-1" style="font-size: 1.5rem; font-weight: 800; color: #2c1810 !important;">
+                <span class="me-2">📰</span>QUẢN LÝ BLOG &amp; CẨM NANG ẨM THỰC CỐ ĐÔ
+            </h3>
+            <p class="text-muted small mb-0" style="font-size: 0.875rem;">
+                Xuất bản bài viết chuẩn SEO, chọn bài viết nổi bật và tải ảnh bìa trực tiếp lên Supabase Storage.
+            </p>
+        </div>
+
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+            <a href="/Admin/Orders" class="btn btn-outline-secondary btn-sm shadow-xs">
+                📦 Đơn hàng
+            </a>
+            <a href="/Admin/Products" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🏷️ Kho hàng
+            </a>
+            <a href="/Admin/Banners" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🖼️ Quản lý Banner
+            </a>
+            <a href="/Admin/Coupons" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🎟️ Voucher &amp; Marketing
+            </a>
+            <a href="/Shipper/Scan" target="_blank" class="btn btn-outline-secondary btn-sm shadow-xs">
+                🚚 App Shipper
+            </a>
+            <button class="btn btn-primary btn-sm fw-semibold shadow-xs" data-bs-toggle="modal" data-bs-target="#createBlogModal">
+                <i class="bi bi-plus-circle me-1"></i> + Viết bài mới
+            </button>
+            <button class="btn btn-outline-secondary btn-sm shadow-xs" onclick="window.location.reload();">
+                🔄 Làm mới
+            </button>
+        </div>
+    </div>
+
+    <!-- FLASH MESSAGES -->
+    @if (TempData["AdminSuccess"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2 px-3 small rounded-3 mb-3 shadow-xs" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["AdminSuccess"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["AdminError"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small rounded-3 mb-3 shadow-xs" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["AdminError"]
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- 4 THẺ THỐNG KÊ KPI BLOG (MÀU ĐẬM, BO GÓC 12px, ĐỔ BÓNG NHẸ) -->
+    <div class="row g-3 mb-4">
+        <!-- THẺ 1: TỔNG SỐ BÀI VIẾT -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">📰 TỔNG SỐ BÀI VIẾT</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@totalBlogs</h2>
+                            <div class="small opacity-75">Tất cả bài đã tạo</div>
+                        </div>
+                        <div class="fs-1 opacity-50">📚</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THẺ 2: ĐANG XUẤT BẢN -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #198754 0%, #146c43 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">✅ ĐANG XUẤT BẢN</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@publishedBlogs</h2>
+                            <div class="small opacity-75">Hiển thị công khai</div>
+                        </div>
+                        <div class="fs-1 opacity-50">🌐</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THẺ 3: ĐANG TẠM ẨN -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">⏸️ ĐANG TẠM ẨN</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@hiddenBlogs</h2>
+                            <div class="small opacity-75">Bản nháp / Tạm ngưng</div>
+                        </div>
+                        <div class="fs-1 opacity-50">📝</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THẺ 4: BÀI VIẾT NỔI BẬT -->
+        <div class="col-6 col-lg-3">
+            <div class="card text-white shadow-sm h-100 border-0" style="background: linear-gradient(135deg, #b5451b 0%, #7b2d00 100%); border-radius: 12px;">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small fw-bold opacity-75 text-uppercase">⭐ BÀI VIẾT NỔI BẬT</div>
+                            <h2 class="fw-bold mb-1 mt-1 text-white">@featuredBlogs</h2>
+                            <div class="small opacity-75">Ghim đầu trang Blog</div>
+                        </div>
+                        <div class="fs-1 opacity-50">🌟</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BẢNG DANH SÁCH BÀI VIẾT BLOG -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
+        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="fw-bold mb-0 text-dark">Danh sách Bài viết (@totalBlogs bài)</h5>
+            <span class="badge bg-light text-secondary border rounded-pill px-3 py-2 small">
+                ☁️ Tự động đồng bộ SQLite lên Supabase Storage sau mỗi thao tác
+            </span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small text-uppercase text-muted">
+                    <tr>
+                        <th class="ps-4" style="width: 110px;">Ảnh bìa</th>
+                        <th>Tiêu đề &amp; Tóm tắt</th>
+                        <th style="width: 170px;">Chủ đề</th>
+                        <th class="text-center" style="width: 100px;">Nổi bật</th>
+                        <th class="text-center" style="width: 130px;">Trạng thái</th>
+                        <th style="width: 150px;">Thống kê</th>
+                        <th class="text-end pe-4" style="width: 150px;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!blogList.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <div class="fs-2 mb-2">📰</div>
+                                Chưa có bài viết nào. Nhấn <strong>+ Viết bài mới</strong> để bắt đầu!
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in blogList)
+                        {
+                            <tr id="blog-row-@item.Id">
+                                <td class="ps-4">
+                                    <img src="@(string.IsNullOrWhiteSpace(item.CoverImageUrl) ? "/images/placeholder.jpg" : item.CoverImageUrl)"
+                                         alt="@item.Title"
+                                         class="rounded-3 border object-fit-cover shadow-xs"
+                                         style="width: 88px; height: 58px;"
+                                         onerror="this.src='/images/placeholder.jpg'" />
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark mb-1">@item.Title</div>
+                                    <div class="small text-muted text-truncate" style="max-width: 420px;" title="@item.Summary">
+                                        @item.Summary
+                                    </div>
+                                    <div class="small text-secondary mt-1" style="font-size: 0.75rem;">
+                                        🔗 <code>/@item.Slug</code> · ✍️ @item.Author
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1">
+                                        @item.Category
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill @(item.IsFeatured ? "btn-warning text-dark fw-bold" : "btn-outline-secondary")"
+                                            title="Bật/Tắt bài viết nổi bật"
+                                            onclick="toggleFeaturedBlog(@item.Id, this)">
+                                        @(item.IsFeatured ? "⭐ Nổi bật" : "☆ Thường")
+                                    </button>
+                                </td>
+                                <td class="text-center">
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill fw-semibold @(item.IsPublished ? "btn-success" : "btn-secondary")"
+                                            title="Nhấn để Ẩn / Hiện bài viết"
+                                            onclick="toggleBlogStatus(@item.Id, this)">
+                                        @(item.IsPublished ? "✅ Xuất bản" : "⏸️ Tạm ẩn")
+                                    </button>
+                                </td>
+                                <td class="small text-muted">
+                                    <div>👁️ <strong>@item.ViewCount</strong> lượt xem</div>
+                                    <div>📅 @item.CreatedAt.AddHours(7).ToString("dd/MM/yyyy")</div>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button"
+                                                class="btn btn-outline-primary fw-semibold"
+                                                onclick="openEditBlogModal(@item.Id)"
+                                                title="Chỉnh sửa bài viết">
+                                            <i class="bi bi-pencil-square"></i> Sửa
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-outline-danger"
+                                                onclick="deleteBlog(@item.Id, '@Html.Raw(item.Title.Replace("'", "\\'"))')"
+                                                title="Xóa bài viết">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL THÊM BÀI VIẾT MỚI
+     ============================================================ -->
+<div class="modal fade" id="createBlogModal" tabindex="-1" aria-labelledby="createBlogModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form action="/Admin/Blogs/Create" method="post" enctype="multipart/form-data">
+                <div class="modal-header bg-primary text-white border-0">
+                    <h5 class="modal-title fw-bold" id="createBlogModalLabel">
+                        <i class="bi bi-journal-plus me-2"></i>Viết Bài Blog Mới
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold small">Tiêu đề bài viết <span class="text-danger">*</span></label>
+                            <input type="text" name="Title" class="form-control" required maxlength="250"
+                                   placeholder="VD: Bí quyết chọn Mè xửng Thiên Hương chuẩn vị..." />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Chủ đề bài viết</label>
+                            <select name="Category" class="form-select">
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat">@cat</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Tác giả</label>
+                            <input type="text" name="Author" class="form-control" value="Ban biên tập EcommerceHue" maxlength="120" />
+                        </div>
+
+                        <div class="col-md-6 d-flex align-items-end gap-4 pb-1">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="IsPublished" value="true" id="createIsPublished" checked>
+                                <label class="form-check-label fw-semibold small" for="createIsPublished">Xuất bản ngay</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="IsFeatured" value="true" id="createIsFeatured">
+                                <label class="form-check-label fw-semibold small" for="createIsFeatured">⭐ Bài viết nổi bật</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Tóm tắt ngắn</label>
+                            <textarea name="Summary" rows="2" class="form-control" maxlength="600"
+                                      placeholder="Đoạn mô tả ngắn hiển thị ở thẻ bài viết..."></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Nội dung chi tiết <span class="text-danger">*</span></label>
+                            <textarea name="Content" rows="7" class="form-control" required
+                                      placeholder="Nhập nội dung bài viết (hỗ trợ xuống dòng tự nhiên)..."></textarea>
+                        </div>
+
+                        <!-- 2 CÁCH CHỌN ẢNH BÌA -->
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <label class="form-label fw-bold small mb-2">🖼️ Ảnh bìa bài viết (Chọn 1 trong 2 cách)</label>
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-md-6">
+                                        <div class="small text-muted mb-1">Cách 1: Dán URL ảnh trực tuyến</div>
+                                        <input type="url" name="CoverImageUrl" id="createCoverUrl" class="form-control form-control-sm"
+                                               placeholder="https://images.unsplash.com/..."
+                                               oninput="previewUrlImage(this.value, 'createCoverPreview')" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="small text-muted mb-1">Cách 2: Tải ảnh từ máy tính (Supabase Storage)</div>
+                                        <input type="file" name="coverImageFile" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm"
+                                               onchange="previewFileImage(this, 'createCoverPreview')" />
+                                    </div>
+                                    <div class="col-12 mt-2">
+                                        <img id="createCoverPreview" src="/images/placeholder.jpg" alt="Xem trước ảnh bìa"
+                                             class="rounded-3 border object-fit-cover" style="height: 110px; width: 200px; display: none;" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary fw-bold rounded-pill px-4">
+                        <i class="bi bi-check-lg me-1"></i> Lưu &amp; Xuất bản
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL CHỈNH SỬA BÀI VIẾT
+     ============================================================ -->
+<div class="modal fade" id="editBlogModal" tabindex="-1" aria-labelledby="editBlogModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form action="/Admin/Blogs/Update" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="Id" id="editBlogId" />
+                <div class="modal-header bg-dark text-white border-0">
+                    <h5 class="modal-title fw-bold" id="editBlogModalLabel">
+                        <i class="bi bi-pencil-square me-2"></i>Chỉnh Sửa Bài Viết Blog
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold small">Tiêu đề bài viết <span class="text-danger">*</span></label>
+                            <input type="text" name="Title" id="editBlogTitle" class="form-control" required maxlength="250" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Chủ đề bài viết</label>
+                            <select name="Category" id="editBlogCategory" class="form-select">
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat">@cat</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Tác giả</label>
+                            <input type="text" name="Author" id="editBlogAuthor" class="form-control" maxlength="120" />
+                        </div>
+
+                        <div class="col-md-6 d-flex align-items-end gap-4 pb-1">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="IsPublished" value="true" id="editBlogIsPublished">
+                                <label class="form-check-label fw-semibold small" for="editBlogIsPublished">Xuất bản ngay</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="IsFeatured" value="true" id="editBlogIsFeatured">
+                                <label class="form-check-label fw-semibold small" for="editBlogIsFeatured">⭐ Bài viết nổi bật</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Tóm tắt ngắn</label>
+                            <textarea name="Summary" id="editBlogSummary" rows="2" class="form-control" maxlength="600"></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Nội dung chi tiết <span class="text-danger">*</span></label>
+                            <textarea name="Content" id="editBlogContent" rows="7" class="form-control" required></textarea>
+                        </div>
+
+                        <!-- 2 CÁCH CHỌN ẢNH BÌA -->
+                        <div class="col-12">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <label class="form-label fw-bold small mb-2">🖼️ Ảnh bìa bài viết (Giữ nguyên hoặc thay đổi)</label>
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-md-6">
+                                        <div class="small text-muted mb-1">Cách 1: URL ảnh trực tuyến</div>
+                                        <input type="url" name="CoverImageUrl" id="editBlogCoverUrl" class="form-control form-control-sm"
+                                               oninput="previewUrlImage(this.value, 'editCoverPreview')" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="small text-muted mb-1">Cách 2: Tải ảnh mới từ máy tính (Supabase Storage)</div>
+                                        <input type="file" name="coverImageFile" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm"
+                                               onchange="previewFileImage(this, 'editCoverPreview')" />
+                                    </div>
+                                    <div class="col-12 mt-2">
+                                        <img id="editCoverPreview" src="/images/placeholder.jpg" alt="Xem trước ảnh bìa"
+                                             class="rounded-3 border object-fit-cover" style="height: 110px; width: 200px;" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-dark fw-bold rounded-pill px-4">
+                        <i class="bi bi-save me-1"></i> Cập nhật bài viết
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const blogDataList = @Html.Raw(JsonSerializer.Serialize(blogList.Select(b => new {
+    b.Id,
+    b.Title,
+    b.Category,
+    b.Summary,
+    b.Content,
+    b.CoverImageUrl,
+    b.Author,
+    b.IsFeatured,
+    b.IsPublished
+})));
+
+function openEditBlogModal(id) {
+    const blog = blogDataList.find(b => b.Id === id);
+    if (!blog) return;
+
+    document.getElementById('editBlogId').value = blog.Id;
+    document.getElementById('editBlogTitle').value = blog.Title || '';
+    document.getElementById('editBlogCategory').value = blog.Category || 'Văn hóa & Ẩm thực Huế';
+    document.getElementById('editBlogAuthor').value = blog.Author || 'Ban biên tập EcommerceHue';
+    document.getElementById('editBlogSummary').value = blog.Summary || '';
+    document.getElementById('editBlogContent').value = blog.Content || '';
+    document.getElementById('editBlogCoverUrl').value = blog.CoverImageUrl || '';
+    document.getElementById('editBlogIsFeatured').checked = !!blog.IsFeatured;
+    document.getElementById('editBlogIsPublished').checked = !!blog.IsPublished;
+
+    const preview = document.getElementById('editCoverPreview');
+    preview.src = blog.CoverImageUrl || '/images/placeholder.jpg';
+
+    const modal = new bootstrap.Modal(document.getElementById('editBlogModal'));
+    modal.show();
+}
+
+function previewUrlImage(url, imgId) {
+    const img = document.getElementById(imgId);
+    if (!img) return;
+    if (url && url.trim()) {
+        img.src = url.trim();
+        img.style.display = 'inline-block';
+    } else {
+        img.style.display = 'none';
+    }
+}
+
+function previewFileImage(input, imgId) {
+    const img = document.getElementById(imgId);
+    if (!img || !input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        img.src = e.target.result;
+        img.style.display = 'inline-block';
+    };
+    reader.readAsDataURL(input.files[0]);
+}
+
+async function toggleBlogStatus(id, btn) {
+    btn.disabled = true;
+    try {
+        const res = await fetch('/Admin/Blogs/ToggleStatus', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `id=${id}`
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            setTimeout(() => window.location.reload(), 500);
+        } else {
+            alert(data.message || 'Không thể cập nhật trạng thái.');
+            btn.disabled = false;
+        }
+    } catch {
+        alert('Lỗi kết nối máy chủ.');
+        btn.disabled = false;
+    }
+}
+
+async function toggleFeaturedBlog(id, btn) {
+    btn.disabled = true;
+    try {
+        const res = await fetch('/Admin/Blogs/ToggleFeatured', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `id=${id}`
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            setTimeout(() => window.location.reload(), 500);
+        } else {
+            alert(data.message || 'Không thể cập nhật bài viết nổi bật.');
+            btn.disabled = false;
+        }
+    } catch {
+        alert('Lỗi kết nối máy chủ.');
+        btn.disabled = false;
+    }
+}
+
+async function deleteBlog(id, title) {
+    if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn bài viết "${title}"?`)) return;
+
+    try {
+        const res = await fetch('/Admin/Blogs/Delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `id=${id}`
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            const row = document.getElementById(`blog-row-${id}`);
+            if (row) row.remove();
+            setTimeout(() => window.location.reload(), 600);
+        } else {
+            alert(data.message || 'Không thể xóa bài viết.');
+        }
+    } catch {
+        alert('Lỗi kết nối máy chủ.');
+    }
+}
+</script>
+}

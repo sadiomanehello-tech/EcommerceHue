@@ -21,6 +21,7 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
     public DbSet<OrderDetail> OrderDetails => Set<OrderDetail>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<Banner> Banners => Set<Banner>();
 
@@ -118,6 +119,61 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
 
             entity.Property(b => b.IsActive)
                   .HasDefaultValue(true);
+        });
+
+        // --------------------------------------------------------------------
+        // BlogPost (Quản trị Blog & Cẩm nang ẩm thực Cố Đô)
+        // --------------------------------------------------------------------
+        modelBuilder.Entity<BlogPost>(entity =>
+        {
+            entity.ToTable("BlogPosts");
+
+            entity.HasKey(b => b.Id);
+
+            entity.Property(b => b.Title)
+                  .IsRequired()
+                  .HasMaxLength(250);
+
+            entity.Property(b => b.Slug)
+                  .IsRequired()
+                  .HasMaxLength(300);
+
+            entity.Property(b => b.Category)
+                  .IsRequired()
+                  .HasMaxLength(120)
+                  .HasDefaultValue("Văn hóa & Ẩm thực Huế");
+
+            entity.Property(b => b.Summary)
+                  .HasMaxLength(600);
+
+            entity.Property(b => b.Content)
+                  .IsRequired();
+
+            entity.Property(b => b.CoverImageUrl)
+                  .HasMaxLength(500);
+
+            entity.Property(b => b.Author)
+                  .IsRequired()
+                  .HasMaxLength(120)
+                  .HasDefaultValue("Ban biên tập EcommerceHue");
+
+            entity.Property(b => b.IsFeatured)
+                  .HasDefaultValue(false);
+
+            entity.Property(b => b.IsPublished)
+                  .HasDefaultValue(true);
+
+            entity.Property(b => b.ViewCount)
+                  .HasDefaultValue(0);
+
+            entity.Property(b => b.CreatedAt)
+                  .HasDefaultValueSql(defaultDateSql);
+
+            entity.HasIndex(b => b.Slug)
+                  .HasDatabaseName("IX_BlogPosts_Slug");
+
+            entity.HasIndex(b => new { b.IsPublished, b.IsFeatured })
+                  .HasDatabaseName("IX_BlogPosts_Publish_Featured");
         });
 
         // --------------------------------------------------------------------

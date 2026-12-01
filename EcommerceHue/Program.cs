@@ -222,6 +222,27 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
+        // Đảm bảo bảng BlogPosts tồn tại trước khi SeedData (tương thích SQLite cũ tải từ Supabase Storage)
+        if (context.Database.IsSqlite())
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS BlogPosts (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Title TEXT NOT NULL,
+                    Slug TEXT NOT NULL,
+                    Category TEXT NOT NULL DEFAULT 'Văn hóa & Ẩm thực Huế',
+                    Summary TEXT NOT NULL DEFAULT '',
+                    Content TEXT NOT NULL,
+                    CoverImageUrl TEXT NOT NULL DEFAULT '',
+                    Author TEXT NOT NULL DEFAULT 'Ban biên tập EcommerceHue',
+                    IsFeatured INTEGER NOT NULL DEFAULT 0,
+                    IsPublished INTEGER NOT NULL DEFAULT 1,
+                    ViewCount INTEGER NOT NULL DEFAULT 0,
+                    CreatedAt TEXT NOT NULL,
+                    UpdatedAt TEXT NULL
+                );");
+        }
+
         // Thực thi cấu trúc bảng và hạt giống dữ liệu trực tiếp trong luồng khởi động
         await SeedData.Initialize(services);
         await context.Database.ExecuteSqlRawAsync("UPDATE Categories SET IsActive = 1 WHERE IsActive IS NULL;");

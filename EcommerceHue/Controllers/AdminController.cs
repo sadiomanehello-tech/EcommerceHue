@@ -1655,6 +1655,332 @@ namespace EcommerceHue.Controllers
                 return Json(new { success = false, message = "Lỗi khi xóa Banner: " + ex.Message });
             }
         }
+
+        // =====================================================================
+        // PHÂN HỆ QUẢN TRỊ BLOG ĐỘNG (NO-CODE BLOG MANAGEMENT)
+        // =====================================================================
+
+        /// <summary>
+        /// Tạo đường dẫn Slug chuẩn SEO tiếng Việt không dấu và tự kiểm tra trùng lặp trong BlogPosts.
+        /// </summary>
+        private async Task<string> GenerateUniqueBlogSlugAsync(string title, int? excludeId = null)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                return $"bai-viet-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+
+            var decomposed = title.Trim().ToLowerInvariant()
+                .Replace('đ', 'd')
+                .Normalize(System.Text.NormalizationForm.FormD);
+
+            var sb = new System.Text.StringBuilder(decomposed.Length);
+            bool lastWasHyphen = false;
+
+            foreach (var ch in decomposed)
+            {
+                var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch);
+                if (cat == System.Globalization.UnicodeCategory.NonSpacingMark)
+                    continue;
+
+                if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))
+                {
+                    sb.Append(ch);
+                    lastWasHyphen = false;
+                }
+                else if (!lastWasHyphen && sb.Length > 0)
+                {
+                    sb.Append('-');
+                    lastWasHyphen = true;
+                }
+            }
+
+            var baseSlug = sb.ToString().Trim('-');
+            if (string.IsNullOrEmpty(baseSlug))
+                baseSlug = $"bai-viet-{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+
+            var candidate = baseSlug;
+            var suffix = 2;
+            while (await _context.BlogPosts.AnyAsync(b => b.Slug == candidate && (!excludeId.HasValue || b.Id != excludeId.Value)))
+            {
+                candidate = $"{baseSlug}-{suffix++}";
+            }
+
+            return candidate;
+        }
+
+        /// <summary>
+        /// Trang danh sách quản trị Blog & Cẩm nang ẩm thực Cố Đô
+        /// </summary>
+        [HttpGet("/Admin/Blogs")]
+        public async Task<IActionResult> Blogs()
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            try
+            {
+                var blogs = await _context.BlogPosts
+                    .AsNoTracking()
+                    .OrderByDescending(b => b.IsFeatured)
+                    .ThenByDescending(b => b.CreatedAt)
+                    .ToListAsync();
+
+                return View("~/Views/Admin/Blogs.cshtml", blogs);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Blogs] Lỗi lấy danh sách bài viết Blog: {Message}", ex.Message);
+                TempData["AdminError"] = "Lỗi khi tải danh sách bài viết: " + ex.Message;
+                return View("~/Views/Admin/Blogs.cshtml", new List<BlogPost>());
+            }
+        }
+
+        /// <summary>
+        /// Tạo mới bài viết Blog (hỗ trợ URL hoặc upload ảnh bìa lên Supabase Storage)
+        /// </summary>
+        [HttpPost("/Admin/Blogs/Create")]
+        public async Task<IActionResult> CreateBlog(BlogPost blog, IFormFile? coverImageFile)
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(blog.Title) || string.IsNullOrWhiteSpace(blog.Content))
+                {
+                    TempData["AdminError"] = "Vui lòng nhập đầy đủ Tiêu đề và Nội dung chi tiết bài viết.";
+                    return RedirectToAction(nameof(Blogs));
+                }
+
+                // Ưu tiên tải tệp ảnh bìa trực tiếp từ máy tính lên Supabase Storage
+                if (coverImageFile != null && coverImageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(coverImageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        blog.CoverImageUrl = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(blog.CoverImageUrl))
+                {
+                    var trimmedUrl = blog.CoverImageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["AdminError"] = "⚠️ Đường dẫn ảnh dạng 'blob:' là liên kết tạm. Vui lòng chọn tệp ảnh từ máy tính để tải lên hệ thống!";
+                        return RedirectToAction(nameof(Blogs));
+                    }
+                    blog.CoverImageUrl = NormalizeImageUrl(trimmedUrl) ?? trimmedUrl;
+                }
+                else
+                {
+                    blog.CoverImageUrl = "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=1000&h=600&fit=crop&q=80";
+                }
+
+                blog.Title = blog.Title.Trim();
+                blog.Slug = await GenerateUniqueBlogSlugAsync(blog.Title);
+                blog.Category = string.IsNullOrWhiteSpace(blog.Category) ? "Văn hóa & Ẩm thực Huế" : blog.Category.Trim();
+                blog.Summary = string.IsNullOrWhiteSpace(blog.Summary)
+                    ? (blog.Content.Trim().Length > 180 ? blog.Content.Trim()[..180] + "..." : blog.Content.Trim())
+                    : blog.Summary.Trim();
+                blog.Content = blog.Content.Trim();
+                blog.Author = string.IsNullOrWhiteSpace(blog.Author) ? "Ban biên tập EcommerceHue" : blog.Author.Trim();
+                blog.CreatedAt = DateTime.UtcNow;
+                blog.UpdatedAt = null;
+
+                await _context.BlogPosts.AddAsync(blog);
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Blog] Đã xuất bản bài viết #{Id}: '{Title}'", blog.Id, blog.Title);
+                TempData["AdminSuccess"] = $"Đã tạo bài viết '{blog.Title}' thành công!";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Blog] Lỗi khi tạo bài viết: {Message}", ex.Message);
+                TempData["AdminError"] = "Lỗi khi tạo bài viết: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Blogs));
+        }
+
+        /// <summary>
+        /// Cập nhật nội dung bài viết Blog
+        /// </summary>
+        [HttpPost("/Admin/Blogs/Update")]
+        public async Task<IActionResult> UpdateBlog(BlogPost blog, IFormFile? coverImageFile)
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            try
+            {
+                var existing = await _context.BlogPosts.FindAsync(blog.Id);
+                if (existing == null)
+                {
+                    TempData["AdminError"] = "Không tìm thấy bài viết cần chỉnh sửa.";
+                    return RedirectToAction(nameof(Blogs));
+                }
+
+                if (string.IsNullOrWhiteSpace(blog.Title) || string.IsNullOrWhiteSpace(blog.Content))
+                {
+                    TempData["AdminError"] = "Tiêu đề và Nội dung chi tiết không được để trống.";
+                    return RedirectToAction(nameof(Blogs));
+                }
+
+                // Ưu tiên tải tệp ảnh bìa trực tiếp từ máy tính lên Supabase Storage
+                if (coverImageFile != null && coverImageFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(coverImageFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        existing.CoverImageUrl = uploadedUrl;
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(blog.CoverImageUrl))
+                {
+                    var trimmedUrl = blog.CoverImageUrl.Trim();
+                    if (trimmedUrl.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["AdminError"] = "⚠️ Đường dẫn ảnh dạng 'blob:' là liên kết tạm. Vui lòng chọn tệp ảnh từ máy tính để tải lên hệ thống!";
+                        return RedirectToAction(nameof(Blogs));
+                    }
+                    existing.CoverImageUrl = NormalizeImageUrl(trimmedUrl) ?? trimmedUrl;
+                }
+
+                var newTitle = blog.Title.Trim();
+                if (!string.Equals(existing.Title, newTitle, StringComparison.Ordinal))
+                {
+                    existing.Slug = await GenerateUniqueBlogSlugAsync(newTitle, existing.Id);
+                }
+
+                existing.Title = newTitle;
+                existing.Category = string.IsNullOrWhiteSpace(blog.Category) ? "Văn hóa & Ẩm thực Huế" : blog.Category.Trim();
+                existing.Summary = string.IsNullOrWhiteSpace(blog.Summary)
+                    ? (blog.Content.Trim().Length > 180 ? blog.Content.Trim()[..180] + "..." : blog.Content.Trim())
+                    : blog.Summary.Trim();
+                existing.Content = blog.Content.Trim();
+                existing.Author = string.IsNullOrWhiteSpace(blog.Author) ? "Ban biên tập EcommerceHue" : blog.Author.Trim();
+                existing.IsFeatured = blog.IsFeatured;
+                existing.IsPublished = blog.IsPublished;
+                existing.UpdatedAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Blog] Đã cập nhật bài viết #{Id}: '{Title}'", existing.Id, existing.Title);
+                TempData["AdminSuccess"] = $"Đã cập nhật bài viết '{existing.Title}' thành công!";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Blog] Lỗi khi cập nhật bài viết #{Id}: {Message}", blog.Id, ex.Message);
+                TempData["AdminError"] = "Lỗi khi cập nhật bài viết: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Blogs));
+        }
+
+        /// <summary>
+        /// Ẩn / Hiện bài viết tức thì (Toggle IsPublished)
+        /// </summary>
+        [HttpPost("/Admin/Blogs/ToggleStatus")]
+        public async Task<IActionResult> ToggleBlogStatus(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var blog = await _context.BlogPosts.FindAsync(id);
+                if (blog == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy bài viết yêu cầu." });
+                }
+
+                blog.IsPublished = !blog.IsPublished;
+                blog.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Blog] Đã đổi trạng thái bài viết #{Id} sang IsPublished = {IsPublished}",
+                    blog.Id, blog.IsPublished);
+
+                return Json(new
+                {
+                    success = true,
+                    isPublished = blog.IsPublished,
+                    message = $"Đã {(blog.IsPublished ? "xuất bản" : "tạm ẩn")} bài viết '{blog.Title}'!"
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Blog] Lỗi khi đổi trạng thái bài viết #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi đổi trạng thái: " + ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Bật / Tắt đánh dấu bài viết nổi bật (Toggle IsFeatured)
+        /// </summary>
+        [HttpPost("/Admin/Blogs/ToggleFeatured")]
+        public async Task<IActionResult> ToggleFeaturedBlog(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var blog = await _context.BlogPosts.FindAsync(id);
+                if (blog == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy bài viết yêu cầu." });
+                }
+
+                blog.IsFeatured = !blog.IsFeatured;
+                blog.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Blog] Đã đổi trạng thái nổi bật bài viết #{Id} sang IsFeatured = {IsFeatured}",
+                    blog.Id, blog.IsFeatured);
+
+                return Json(new
+                {
+                    success = true,
+                    isFeatured = blog.IsFeatured,
+                    message = $"Đã {(blog.IsFeatured ? "đánh dấu nổi bật" : "bỏ nổi bật")} bài viết '{blog.Title}'!"
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Blog] Lỗi khi đổi trạng thái nổi bật bài viết #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi cập nhật nổi bật: " + ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Xóa vĩnh viễn bài viết Blog
+        /// </summary>
+        [HttpPost("/Admin/Blogs/Delete")]
+        public async Task<IActionResult> DeleteBlog(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var blog = await _context.BlogPosts.FindAsync(id);
+                if (blog == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy bài viết cần xóa." });
+                }
+
+                var title = blog.Title;
+                _context.BlogPosts.Remove(blog);
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+
+                _logger.LogInformation("[Admin-Blog] Đã xóa bài viết #{Id}: '{Title}'", id, title);
+                return Json(new { success = true, message = $"Đã xóa bài viết '{title}' thành công!" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-Blog] Lỗi khi xóa bài viết #{Id}: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi khi xóa bài viết: " + ex.Message });
+            }
+        }
     }
 }
 

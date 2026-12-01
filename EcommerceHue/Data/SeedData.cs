@@ -59,6 +59,9 @@ public static class SeedData
         // Đảm bảo bảng Banners tồn tại và có 3 Banner quảng bá mặc định
         await EnsureBannerTableAndSeedAsync(context);
 
+        // Đảm bảo bảng BlogPosts tồn tại và có 4 bài viết mẫu chuẩn cố đô nếu bảng trống hoàn toàn
+        await EnsureBlogPostsTableAndSeedAsync(context, backupService);
+
         // 2. Khởi tạo danh mục đặc sản Huế mẫu CHỈ KHI bảng Categories đang trống hoàn toàn
         if (!await context.Categories.AnyAsync())
         {
@@ -790,6 +793,199 @@ public static class SeedData
         catch (Exception ex)
         {
             Console.WriteLine($"=== [SEED BANNER ERROR] Lỗi khi khởi tạo dữ liệu Banner: {ex.Message} ===");
+        }
+    }
+
+    /// <summary>
+    /// Đảm bảo bảng BlogPosts tồn tại trong SQLite và chỉ khởi tạo 4 bài viết mẫu khi bảng đang trống hoàn toàn.
+    /// </summary>
+    private static async Task EnsureBlogPostsTableAndSeedAsync(EcommerceContext context, DatabaseBackupService? backupService)
+    {
+        var connectionString = context.Database.GetConnectionString();
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        try
+        {
+            SqliteConnection.ClearAllPools();
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+
+            using var createCmd = connection.CreateCommand();
+            createCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS BlogPosts (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Title TEXT NOT NULL,
+                    Slug TEXT NOT NULL,
+                    Category TEXT NOT NULL DEFAULT 'Văn hóa & Ẩm thực Huế',
+                    Summary TEXT NOT NULL DEFAULT '',
+                    Content TEXT NOT NULL,
+                    CoverImageUrl TEXT NOT NULL DEFAULT '',
+                    Author TEXT NOT NULL DEFAULT 'Ban biên tập EcommerceHue',
+                    IsFeatured INTEGER NOT NULL DEFAULT 0,
+                    IsPublished INTEGER NOT NULL DEFAULT 1,
+                    ViewCount INTEGER NOT NULL DEFAULT 0,
+                    CreatedAt TEXT NOT NULL,
+                    UpdatedAt TEXT NULL
+                );";
+            await createCmd.ExecuteNonQueryAsync();
+            Console.WriteLine("=== [SQLITE PRAGMA] Đã kiểm tra và đảm bảo bảng BlogPosts tồn tại trong SQLite! ===");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SQLITE CREATE TABLE ERROR] Lỗi khi tạo bảng BlogPosts: {ex.Message} ===");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+        }
+
+        try
+        {
+            if (!await context.BlogPosts.AnyAsync())
+            {
+                var now = DateTime.UtcNow;
+                var defaultBlogs = new List<BlogPost>
+                {
+                    new()
+                    {
+                        Title = "Bí quyết chọn Mè xửng Thiên Hương chuẩn vị dẻo thơm làm quà biếu Huế",
+                        Slug = "bi-quyet-chon-me-xung-thien-huong-chuan-vi-deo-thom-lam-qua-bieu-hue",
+                        Category = "Cẩm nang quà biếu",
+                        Summary = "Hướng dẫn chi tiết cách phân biệt mè xửng Thiên Hương chính gốc, kiểm tra độ dẻo của mạch nha và chọn hộp quà biếu trang trọng gửi tặng người thân.",
+                        Content = """
+                            Nhắc đến ẩm thực Cố Đô, không thể không nhắc đến Mè xửng Thiên Hương — thức quà ngọt thanh, dẻo bùi đã làm say lòng biết bao du khách thập phương. Tuy nhiên, giữa vô vàn thương hiệu trên thị trường, làm sao để chọn được những gói mè xửng chuẩn vị truyền thống?
+
+                            1. Quan sát lớp mè vàng óng và đậu phộng giòn bùi:
+                            Mè xửng ngon phải có lớp mè trắng hoặc mè vàng rang chín đều phủ kín bề mặt, tỏa hương thơm tự nhiên ngay khi mở gói. Nhân đậu phộng bên trong phải nguyên hạt, giòn rụm, không bị hôi dầu.
+
+                            2. Độ dẻo dai vừa phải từ mạch nha nguyên chất:
+                            Khi bẻ nhẹ miếng mè xửng, mạch nha kéo sợi dẻo mềm nhưng không dính răng. Vị ngọt thanh tao từ đường mía và mạch nha hòa quyện cùng vị bùi của đậu phộng tạo nên dư vị khó quên.
+
+                            3. Kiểm tra bao bì hút chân không và hạn sử dụng mới:
+                            Tại EcommerceHue, toàn bộ mè xửng Thiên Hương đều được nhập mới mỗi tuần từ lò gốc TP. Huế, đóng gói hút chân không cẩn thận giúp bảo quản tốt lên đến 6 tháng mà không dùng chất bảo quản.
+
+                            4. Gợi ý kết hợp làm quà biếu sang trọng:
+                            Một hộp quà kết hợp Mè xửng dẻo, Mè xửng giòn và một hộp Trà Cung Đình Huế sẽ là món quà tri ân vô cùng tinh tế dành cho gia đình, đồng nghiệp và đối tác.
+                            """,
+                        CoverImageUrl = "https://images.unsplash.com/photo-1772984960196-b387b4f2f524?w=1000&h=600&fit=crop&q=80",
+                        Author = "Ban biên tập EcommerceHue",
+                        IsFeatured = true,
+                        IsPublished = true,
+                        ViewCount = 128,
+                        CreatedAt = now.AddDays(-7)
+                    },
+                    new()
+                    {
+                        Title = "Nghệ thuật thưởng thức Trà Cung Đình Huế và công dụng dưỡng sinh ít người biết",
+                        Slug = "nghe-thuat-thuong-thuc-tra-cung-dinh-hue-va-cong-dung-duong-sinh-it-nguoi-biet",
+                        Category = "Bí quyết thưởng thức",
+                        Summary = "Khám phá sự kết hợp của 16 vị thảo mộc quý trong Trà Cung Đình Huế, cách pha trà đúng nhiệt độ để giữ trọn tinh chất thanh nhiệt và an thần.",
+                        Content = """
+                            Xưa kia, Trà Cung Đình Huế là thức uống quý tộc chỉ dành riêng cho bậc đế vương và hoàng thân quốc thích trong triều Nguyễn. Ngày nay, nét văn hóa thưởng trà tao nhã ấy đã trở thành niềm tự hào của người dân đất Thần Kinh.
+
+                            1. Thành phần 16 vị thảo mộc quý giá:
+                            Trà Cung Đình chuẩn vị là sự phối trộn hài hòa giữa Atiso, Cúc hoa, Cỏ ngọt, Hoài sơn, Đẳng sâm, Đại táo, Hồng táo, Hồi hoa, Cam thảo Bắc, Hoa lài, Hoa hòe, Thảo quyết minh, Khổ qua, Kỷ tử, Vối nụ và Tim sen.
+
+                            2. Công dụng dưỡng sinh tuyệt vời:
+                            - Thanh nhiệt, giải độc gan và làm mát cơ thể trong những ngày oi bức.
+                            - Hỗ trợ an thần, giúp giấc ngủ sâu và ngon hơn nhờ tim sen và hoa cúc.
+                            - Điều hòa huyết áp, giảm cholesterol xấu và tăng cường sức đề kháng tự nhiên.
+
+                            3. Bí quyết pha Trà Cung Đình ngon đúng điệu:
+                            - Tráng ấm bằng nước sôi để làm ấm bình trà.
+                            - Cho khoảng 15–20g trà vào ấm (lưu ý trộn đều gói trà để lấy đủ các vị thảo mộc nặng nhẹ khác nhau).
+                            - Châm nước sôi 90–95°C, hãm trong 5–7 phút rồi rót ra chén nhỏ thưởng thức hương thơm thanh khiết cùng vài miếng mè xửng dẻo.
+                            """,
+                        CoverImageUrl = "https://images.unsplash.com/photo-1758899058841-d70f58437fe5?w=1000&h=600&fit=crop&q=80",
+                        Author = "Ban biên tập EcommerceHue",
+                        IsFeatured = true,
+                        IsPublished = true,
+                        ViewCount = 96,
+                        CreatedAt = now.AddDays(-5)
+                    },
+                    new()
+                    {
+                        Title = "Top 5 đặc sản Huế dễ bảo quản, tiện mang đi xa bằng máy bay và tàu hỏa",
+                        Slug = "top-5-dac-san-hue-de-bao-quan-tien-mang-di-xa-bang-may-bay-va-tau-hoa",
+                        Category = "Cẩm nang quà biếu",
+                        Summary = "Tổng hợp 5 món đặc sản Huế gọn nhẹ, đóng gói hút chân không chắc chắn, không lo đổ vỡ hay mùi khó chịu khi ký gửi máy bay, đi tàu xe đường dài.",
+                        Content = """
+                            Nhiều du khách đến Huế thường băn khoăn không biết nên mua đặc sản nào vừa ngon chuẩn vị, vừa dễ đóng gói mang theo hành lý máy bay hoặc tàu hỏa đường dài. Dưới đây là 5 gợi ý an toàn và được ưa chuộng nhất:
+
+                            1. Mè xửng Huế (dẻo, giòn, mè đen):
+                            Nhỏ gọn, nhẹ, đóng túi hút chân không kín đáo, bảo quản ở nhiệt độ thường từ 4–6 tháng. Cực kỳ phù hợp để xách tay lên máy bay.
+
+                            2. Trà Cung Đình & Trà Sen Huế:
+                            Đóng hộp giấy sang trọng hoặc túi zip bạc, không có chất lỏng, rất dễ sắp xếp vào vali và làm quà tặng sếp, người lớn tuổi.
+
+                            3. Tré Huế & Nem chua Huế đóng hộp:
+                            Khi được bọc lá ổi, lá chuối và hút chân không kỹ càng, nem tré giữ được độ tươi ngon trong 3–5 ngày ở nhiệt độ mát, tiện lợi mang đi xa.
+
+                            4. Hạt sen khô Tịnh Tâm:
+                            Đặc sản tiến vua nức tiếng, đóng gói hút chân không 500g rất gọn nhẹ, dễ chế biến chè sen, cháo dinh dưỡng bồi bổ sức khỏe.
+
+                            5. Tôm chua đóng hũ nhựa cao cấp (bọc màng co chống tràn):
+                            Tại EcommerceHue, các hũ tôm chua đều được niêm phong nắp kép và quấn xốp nổ nhiều lớp giúp bạn an tâm vận chuyển đi xa hoặc gửi chuyển phát nhanh toàn quốc.
+                            """,
+                        CoverImageUrl = "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=1000&h=600&fit=crop&q=80",
+                        Author = "Ban biên tập EcommerceHue",
+                        IsFeatured = false,
+                        IsPublished = true,
+                        ViewCount = 74,
+                        CreatedAt = now.AddDays(-3)
+                    },
+                    new()
+                    {
+                        Title = "Hương vị Tôm chua xứ Huế – Tinh hoa từ sự khéo léo của người phụ nữ Cố đô",
+                        Slug = "huong-vi-tom-chua-xu-hue-tinh-hoa-tu-su-kheo-leo-cua-nguoi-phu-nu-co-do",
+                        Category = "Văn hóa & Ẩm thực Huế",
+                        Summary = "Tìm hiểu nguồn gốc, nguyên liệu và quy trình ủ lên men tự nhiên tạo nên vị chua thanh, cay nồng, ngọt hậu trứ danh của món Tôm chua Huế.",
+                        Content = """
+                            Trong mâm cơm truyền thống của người Huế, bên cạnh đĩa thịt luộc thanh đạm và rổ rau sống xanh mướt luôn có chén Tôm chua đỏ au, thơm lừng mùi riềng tỏi. Món ăn dân dã ấy lại là kết tinh tuyệt vời của sự tỉ mỉ và khéo léo trong nghệ thuật ẩm thực Cố Đô.
+
+                            1. Sự hòa quyện của âm dương ngũ hành:
+                            Tôm đất sông Hương mang tính hàn, được ủ lên men tự nhiên cùng xôi nếp, riềng thái chỉ, tỏi Lý Sơn, ớt đỏ và nước mắm nhĩ tạo nên sự cân bằng hoàn hảo: vị ngọt của tôm, vị chua thanh của thính gạo nếp, vị cay nồng ấm áp của riềng ớt.
+
+                            2. Bí quyết chọn tôm tươi và ủ đúng ngày:
+                            Tôm làm mắm phải là tôm sông còn tươi rói, kích cỡ đồng đều, rửa sạch bằng nước muối loãng rồi ngâm rượu trắng để khử tanh và giữ màu đỏ au tự nhiên. Hũ tôm được phơi nắng nhẹ những ngày đầu rồi ủ nơi thoáng mát đủ ngày mới đạt độ chín thơm nức mũi.
+
+                            3. Thưởng thức tôm chua chuẩn vị Huế:
+                            Tuyệt vời nhất là cuốn bánh tráng cùng thịt ba chỉ luộc, vả thái lát, khế chua, chuối chát và rau thơm, chấm ngập trong chén tôm chua pha chút đường ớt tỏi. Chỉ một miếng thôi cũng đủ cảm nhận trọn vẹn hồn quê xứ Huế.
+                            """,
+                        CoverImageUrl = "https://upload.wikimedia.org/wikipedia/commons/c/c0/Mam_tom_chua_di_Can.jpg",
+                        Author = "Ban biên tập EcommerceHue",
+                        IsFeatured = false,
+                        IsPublished = true,
+                        ViewCount = 85,
+                        CreatedAt = now.AddDays(-1)
+                    }
+                };
+
+                await context.BlogPosts.AddRangeAsync(defaultBlogs);
+                await context.SaveChangesAsync();
+                Console.WriteLine("=== [SEED DATA] Đã khởi tạo thành công 4 bài viết Blog mẫu chuẩn Cố Đô! ===");
+
+                try
+                {
+                    if (backupService != null)
+                    {
+                        await backupService.UploadDatabaseAsync();
+                    }
+                }
+                catch (Exception exSync)
+                {
+                    Console.WriteLine("=== [SEED BLOG BACKUP ERROR]: " + exSync.Message);
+                }
+            }
+            else
+            {
+                Console.WriteLine("=== [SEED DATA INFO] Bảng BlogPosts đã có dữ liệu, giữ nguyên bài viết hiện tại. ===");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SEED BLOG ERROR] Lỗi khi khởi tạo dữ liệu BlogPosts: {ex.Message} ===");
         }
     }
 }
