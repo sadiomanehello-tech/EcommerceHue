@@ -8,16 +8,8 @@
 @Html.AntiForgeryToken()
 
 <div class="container py-2 mb-5">
-    <!-- THANH ĐIỀU HƯỚNG BREADCRUMB & QUAY LẠI /Blog -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-0 small">
-                <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">🏠 Trang chủ</a></li>
-                <li class="breadcrumb-item"><a asp-controller="Blog" asp-action="Index" class="text-decoration-none text-muted">📰 Blog Cố Đô</a></li>
-                <li class="breadcrumb-item active text-dark fw-semibold text-truncate" style="max-width: 280px;" aria-current="page">@post.Title</li>
-            </ol>
-        </nav>
-
+    <!-- NÚT QUAY LẠI CẨM NANG BLOG -->
+    <div class="d-flex justify-content-end mb-4">
         <a asp-controller="Blog" asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
             &larr; Quay lại Cẩm nang Blog
         </a>
