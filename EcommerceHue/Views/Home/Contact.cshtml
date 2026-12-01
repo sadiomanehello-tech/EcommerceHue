@@ -1,0 +1,165 @@
+@model EcommerceHue.Models.ViewModels.ContactViewModel
+@{
+    ViewData["Title"] = "Liên hệ & Tư vấn quà biếu đặc sản Huế";
+    ViewData["Description"] = "Thông tin liên hệ Đặc Sản Cố Đô - EcommerceHue tại Chợ Đông Ba, Đường Trần Hưng Đạo, TP. Huế. Gửi lời nhắn hoặc yêu cầu tư vấn quà biếu số lượng lớn.";
+}
+
+<!-- ============================================================
+     HEADER TRANG LIÊN HỆ
+     ============================================================ -->
+<section class="hue-contact-hero rounded-4 p-4 p-md-5 mb-4 text-white">
+    <span class="badge bg-warning text-dark rounded-pill px-3 py-1 mb-2 fw-bold">
+        📞 KẾT NỐI VỚI ĐẶC SẢN CỐ ĐÔ
+    </span>
+    <h1 class="h2 fw-bold mb-2">Liên Hệ & Tư Vấn Quà Biếu Xứ Huế</h1>
+    <p class="mb-0 opacity-90" style="max-width: 680px;">
+        Quý khách cần đặt đặc sản làm quà biếu doanh nghiệp, hội nghị hay cần hỗ trợ đơn hàng? Hãy để lại lời nhắn, đội ngũ tại TP. Huế sẽ phản hồi ngay lập tức.
+    </p>
+</section>
+
+@if (TempData["ContactSuccess"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm border-0 mb-4 p-3" role="alert">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fs-4">✅</span>
+            <div>
+                <strong>Gửi yêu cầu thành công!</strong><br />
+                <span>@TempData["ContactSuccess"]</span>
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<div class="row g-4">
+    <!-- CỘT TRÁI: THÔNG TIN CƠ SỞ & BẢN ĐỒ TP. HUẾ -->
+    <div class="col-lg-5">
+        <div class="card rounded-4 border-0 shadow-sm p-4 mb-4" style="border: 1px solid #f0e6d8 !important;">
+            <h2 class="h5 fw-bold text-dark mb-3 border-start border-warning border-4 ps-2">
+                🏮 Cơ Sở Chính Tại TP. Huế
+            </h2>
+
+            <ul class="list-unstyled d-grid gap-3 mb-0 small">
+                <li class="d-flex align-items-start gap-3">
+                    <span class="fs-5">📍</span>
+                    <div>
+                        <div class="fw-bold text-dark">Địa chỉ cửa hàng</div>
+                        <div class="text-muted">Cổng chính Chợ Đông Ba, Đường Trần Hưng Đạo, Phường Phú Hòa, TP. Huế, Thừa Thiên Huế</div>
+                    </div>
+                </li>
+                <li class="d-flex align-items-start gap-3">
+                    <span class="fs-5">📞</span>
+                    <div>
+                        <div class="fw-bold text-dark">Hotline đặt hàng & Tư vấn</div>
+                        <div class="text-muted"><strong class="text-danger fs-6">0901 234 567</strong> (07:00 – 21:00 hàng ngày)</div>
+                    </div>
+                </li>
+                <li class="d-flex align-items-start gap-3">
+                    <span class="fs-5">✉️</span>
+                    <div>
+                        <div class="fw-bold text-dark">Email hỗ trợ</div>
+                        <div><a href="mailto:lienhe@dacsanhue.com" class="text-decoration-none text-primary fw-semibold">lienhe@dacsanhue.com</a></div>
+                    </div>
+                </li>
+                <li class="d-flex align-items-start gap-3">
+                    <span class="fs-5">🎁</span>
+                    <div>
+                        <div class="fw-bold text-dark">Chính sách quà biếu doanh nghiệp</div>
+                        <div class="text-muted">Chiết khấu ưu đãi cho đơn từ 10 hộp trở lên, hỗ trợ xuất hóa đơn & in thiệp chúc mừng.</div>
+                    </div>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Khung bản đồ Google Maps TP. Huế -->
+        <div class="card rounded-4 border-0 shadow-sm overflow-hidden" style="border: 1px solid #f0e6d8 !important;">
+            <div class="card-header bg-white py-2 px-3 border-bottom fw-bold small text-dark">
+                🗺️ Bản đồ Chợ Đông Ba – TP. Huế
+            </div>
+            <div class="ratio ratio-16x9">
+                <iframe src="https://www.google.com/maps?q=Ch%E1%BB%A3+%C4%90%C3%B4ng+Ba,+%C4%90%C6%B0%E1%BB%9Dng+Tr%E1%BA%A7n+H%C6%B0ng+%C4%90%E1%BA%A1o,+TP.+Hu%E1%BA%BF&output=embed"
+                        style="border:0;"
+                        allowfullscreen=""
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        title="Bản đồ Chợ Đông Ba TP. Huế">
+                </iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- CỘT PHẢI: BIỂU MẪU GỬI LỜI NHẮN / YÊU CẦU TƯ VẤN QUÀ BIẾU -->
+    <div class="col-lg-7">
+        <div class="card rounded-4 border-0 shadow-sm p-4 h-100" style="border: 1px solid #f0e6d8 !important;">
+            <div class="mb-3">
+                <h2 class="h5 fw-bold text-dark mb-1 border-start border-warning border-4 ps-2">
+                    📩 Gửi Lời Nhắn / Yêu Cầu Tư Vấn Quà Biếu Số Lượng Lớn
+                </h2>
+                <p class="small text-muted mb-0">
+                    Thông tin của bạn sẽ được chuyển trực tiếp đến bộ phận điều hành qua Telegram Admin để xử lý nhanh nhất.
+                </p>
+            </div>
+
+            <form asp-action="Contact" method="post" novalidate>
+                @Html.AntiForgeryToken()
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="FullName" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                        <input asp-for="FullName" class="form-control rounded-3" placeholder="VD: Nguyễn Văn An" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Phone" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                        <input asp-for="Phone" class="form-control rounded-3" placeholder="VD: 0901 234 567" />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label fw-semibold small"></label>
+                        <input asp-for="Email" class="form-control rounded-3" placeholder="email@congty.com" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Subject" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                        <select asp-for="Subject" class="form-select rounded-3">
+                            <option value="Tư vấn quà biếu đặc sản Huế số lượng lớn">🎁 Tư vấn quà biếu số lượng lớn</option>
+                            <option value="Đặt hàng đặc sản theo yêu cầu">🛍️ Đặt hàng đặc sản theo yêu cầu</option>
+                            <option value="Hỗ trợ đơn hàng & Vận chuyển">🚚 Hỗ trợ đơn hàng & Vận chuyển</option>
+                            <option value="Hợp tác đại lý / Nhà phân phối">🤝 Hợp tác đại lý / Nhà phân phối</option>
+                        </select>
+                        <span asp-validation-for="Subject" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="Message" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                        <textarea asp-for="Message" rows="5" class="form-control rounded-3"
+                                  placeholder="Nhập số lượng dự kiến, ngân sách mỗi phần quà hoặc lời nhắn của bạn..."></textarea>
+                        <span asp-validation-for="Message" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 pt-2">
+                        <button type="submit" class="btn btn-warning btn-lg fw-bold rounded-pill px-5 text-dark shadow-sm">
+                            🚀 Gửi lời nhắn ngay
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+<style>
+    .hue-contact-hero {
+        background: linear-gradient(135deg, #6a1b00 0%, #b5451b 55%, #e07b24 100%);
+        box-shadow: 0 10px 26px rgba(106, 27, 0, .2);
+    }
+</style>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

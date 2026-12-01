@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using EcommerceHue.Data;
@@ -12,7 +13,9 @@ namespace EcommerceHue.Controllers;
 public class HomeController(
     EcommerceContext context,
     IOrderExpirationService orderExpirationService,
-    AiAssistantService aiAssistantService) : Controller
+    AiAssistantService aiAssistantService,
+    TelegramService telegramService,
+    ILogger<HomeController> logger) : Controller
 {
     // =========================================================================
     // API CHAT TRỢ LÝ ẨM THỰC CỐ ĐÔ (TÍCH HỢP GEMINI API & DỮ LIỆU SQLITE)
@@ -230,6 +233,204 @@ public class HomeController(
     public IActionResult Privacy()
     {
         return View();
+    }
+
+    // =========================================================================
+    // TRANG SẢN PHẨM CHUYÊN BIỆT – GET /Home/Products
+    // =========================================================================
+
+    /// <summary>
+    /// Trang danh sách sản phẩm đặc sản Huế chuyên biệt với dải danh mục tròn, bộ lọc khoảng giá và sắp xếp.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Products(string? searchString, int? categoryId, string? priceRange, string? sortOrder)
+    {
+        try
+        {
+            await orderExpirationService.ReleaseExpiredOrdersAsync();
+        }
+        catch
+        {
+            // Bỏ qua lỗi giải phóng đơn quá hạn để không gián đoạn trải nghiệm mua sắm
+        }
+
+        var normalizedPriceRange = string.IsNullOrWhiteSpace(priceRange) ? "all" : priceRange.Trim().ToLowerInvariant();
+        var normalizedSortOrder = string.IsNullOrWhiteSpace(sortOrder) ? "newest" : sortOrder.Trim().ToLowerInvariant();
+
+        // Lấy danh sách danh mục đang hoạt động (IsActive == true)
+        var categories = await context.Categories
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Id)
+            .ToListAsync();
+
+        // Đếm số lượng sản phẩm theo từng danh mục
+        var categoryCounts = await context.Products
+            .AsNoTracking()
+            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive))
+            .GroupBy(p => p.CategoryId)
+            .Select(g => new { CategoryId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.CategoryId, x => x.Count);
+
+        var totalAllCount = await context.Products
+            .AsNoTracking()
+            .CountAsync(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
+
+        // Truy vấn sản phẩm gốc
+        var query = context.Products
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
+
+        if (categoryId.HasValue && categoryId.Value > 0)
+        {
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+        }
+
+        // Lọc theo khoảng giá
+        query = normalizedPriceRange switch
+        {
+            "under50" => query.Where(p => p.Price < 50000m),
+            "50to150" => query.Where(p => p.Price >= 50000m && p.Price <= 150000m),
+            "150to300" => query.Where(p => p.Price > 150000m && p.Price <= 300000m),
+            "over300" => query.Where(p => p.Price > 300000m),
+            _ => query
+        };
+
+        var candidateProducts = await query.ToListAsync();
+
+        // Lọc theo từ khóa Smart Search tiếng Việt không dấu (nếu có)
+        if (!string.IsNullOrWhiteSpace(searchString))
+        {
+            var cleanQuery = searchString.Trim();
+            var normalizedQuery = SearchHelper.NormalizeSearchText(cleanQuery);
+            var queryTokens = SearchHelper.TokenizeSearchText(cleanQuery);
+
+            if (queryTokens.Length > 0)
+            {
+                candidateProducts = candidateProducts
+                    .Where(p =>
+                    {
+                        var combined = $"{SearchHelper.NormalizeSearchText(p.Name)} {SearchHelper.NormalizeSearchText(p.Category?.Name)} {SearchHelper.NormalizeSearchText(p.Description)}";
+                        return queryTokens.All(token => combined.Contains(token));
+                    })
+                    .ToList();
+            }
+        }
+
+        // Sắp xếp theo lựa chọn của khách hàng
+        var sortedProducts = normalizedSortOrder switch
+        {
+            "price_asc" => candidateProducts.OrderBy(p => p.Price).ThenBy(p => p.Name).ToList(),
+            "price_desc" => candidateProducts.OrderByDescending(p => p.Price).ThenBy(p => p.Name).ToList(),
+            _ => candidateProducts.OrderByDescending(p => p.Id).ToList()
+        };
+
+        // Đồng bộ giá gốc khuyến mãi mẫu như trang chủ
+        foreach (var product in sortedProducts)
+        {
+            if (!product.OriginalPrice.HasValue && product.Id % 2 != 0)
+            {
+                product.OriginalPrice = Math.Round((product.Price * 1.25m) / 1000m) * 1000m;
+            }
+        }
+
+        var selectedCategoryName = categoryId.HasValue && categoryId.Value > 0
+            ? categories.FirstOrDefault(c => c.Id == categoryId.Value)?.Name
+            : null;
+
+        var viewModel = new ProductsPageViewModel
+        {
+            Products = sortedProducts,
+            Categories = categories,
+            CategoryProductCounts = categoryCounts,
+            TotalAllProductsCount = totalAllCount,
+            SearchString = searchString?.Trim(),
+            SelectedCategoryId = categoryId,
+            SelectedCategoryName = selectedCategoryName,
+            PriceRange = normalizedPriceRange,
+            SortOrder = normalizedSortOrder
+        };
+
+        return View(viewModel);
+    }
+
+    // =========================================================================
+    // TRANG GIỚI THIỆU THƯƠNG HIỆU – GET /Home/About
+    // =========================================================================
+
+    /// <summary>
+    /// Trang Giới thiệu câu chuyện thương hiệu Đặc Sản Cố Đô - EcommerceHue và quy trình 4 bước.
+    /// </summary>
+    [HttpGet]
+    public IActionResult About()
+    {
+        return View();
+    }
+
+    // =========================================================================
+    // TRANG LIÊN HỆ & TƯ VẤN QUÀ BIẾU – GET & POST /Home/Contact
+    // =========================================================================
+
+    /// <summary>
+    /// Hiển thị thông tin cơ sở tại TP. Huế, bản đồ Google Maps và form gửi lời nhắn / tư vấn quà biếu.
+    /// </summary>
+    [HttpGet]
+    public IActionResult Contact()
+    {
+        return View(new ContactViewModel());
+    }
+
+    /// <summary>
+    /// Tiếp nhận lời nhắn / yêu cầu tư vấn quà biếu số lượng lớn và gửi thông báo ngay về Telegram Bot Admin.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Contact(ContactViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        try
+        {
+            var safeName = WebUtility.HtmlEncode(model.FullName.Trim());
+            var safePhone = WebUtility.HtmlEncode(model.Phone.Trim());
+            var safeEmail = string.IsNullOrWhiteSpace(model.Email)
+                ? "Không cung cấp"
+                : WebUtility.HtmlEncode(model.Email.Trim());
+            var safeSubject = WebUtility.HtmlEncode(model.Subject.Trim());
+            var safeMessage = WebUtility.HtmlEncode(model.Message.Trim());
+            var vnTime = DateTime.UtcNow.AddHours(7).ToString("dd/MM/yyyy HH:mm");
+
+            var telegramHtml = $"""
+                📩 <b>YÊU CẦU LIÊN HỆ / TƯ VẤN QUÀ BIẾU MỚI</b>
+                ━━━━━━━━━━━━━━━━━━━━━━
+                👤 <b>Khách hàng:</b> {safeName}
+                📞 <b>Số điện thoại:</b> <code>{safePhone}</code>
+                ✉️ <b>Email:</b> {safeEmail}
+                🏷️ <b>Nhu cầu:</b> {safeSubject}
+                🕒 <b>Thời gian:</b> {vnTime} (GMT+7)
+
+                💬 <b>Nội dung lời nhắn:</b>
+                <i>{safeMessage}</i>
+                ━━━━━━━━━━━━━━━━━━━━━━
+                👉 <i>Admin vui lòng liên hệ lại với khách hàng trong thời gian sớm nhất!</i>
+                """;
+
+            await telegramService.SendRawMessageAsync(telegramHtml);
+
+            TempData["ContactSuccess"] = "Cảm ơn bạn đã gửi lời nhắn! Đội ngũ Đặc Sản Cố Đô đã tiếp nhận thông tin và sẽ liên hệ tư vấn cho bạn trong thời gian sớm nhất.";
+            return RedirectToAction(nameof(Contact));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "[Contact] Không thể gửi thông báo liên hệ qua Telegram: {Message}", ex.Message);
+            TempData["ContactSuccess"] = "Đã ghi nhận thông tin liên hệ của bạn! Bạn cũng có thể gọi trực tiếp Hotline 0901 234 567 để được hỗ trợ ngay.";
+            return RedirectToAction(nameof(Contact));
+        }
     }
 
     // =========================================================================
