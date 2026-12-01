@@ -247,8 +247,8 @@
 <!-- ============================================================
      MODAL THÊM BÀI VIẾT MỚI
      ============================================================ -->
-<div class="modal fade" id="createBlogModal" tabindex="-1" aria-labelledby="createBlogModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+<div class="modal fade hue-blog-modal" id="createBlogModal" tabindex="-1" aria-labelledby="createBlogModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content rounded-4 border-0 shadow">
             <form action="/Admin/Blogs/Create" method="post" enctype="multipart/form-data">
                 <div class="modal-header bg-primary text-white border-0">
@@ -344,8 +344,8 @@
 <!-- ============================================================
      MODAL CHỈNH SỬA BÀI VIẾT
      ============================================================ -->
-<div class="modal fade" id="editBlogModal" tabindex="-1" aria-labelledby="editBlogModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+<div class="modal fade hue-blog-modal" id="editBlogModal" tabindex="-1" aria-labelledby="editBlogModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content rounded-4 border-0 shadow">
             <form action="/Admin/Blogs/Update" method="post" enctype="multipart/form-data">
                 <input type="hidden" name="Id" id="editBlogId" />
@@ -434,6 +434,48 @@
         </div>
     </div>
 </div>
+
+@section Styles {
+<style>
+    .hue-blog-modal {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto !important;
+        padding: 24px 16px !important;
+    }
+    .hue-blog-modal .modal-dialog {
+        margin: 0 auto;
+    }
+    .hue-blog-modal .modal-content {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .hue-blog-modal form {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        margin: 0;
+    }
+    .hue-blog-modal .modal-header {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        flex-shrink: 0;
+    }
+    .hue-blog-modal .modal-body {
+        max-height: 72vh;
+        overflow-y: auto;
+        flex: 1 1 auto;
+    }
+    .hue-blog-modal .modal-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 3;
+        flex-shrink: 0;
+    }
+</style>
+}
 
 @section Scripts {
 <script>
