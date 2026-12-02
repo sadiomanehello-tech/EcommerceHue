@@ -249,6 +249,26 @@ using (var scope = app.Services.CreateScope())
                     Value TEXT NULL,
                     UpdatedAt TEXT NOT NULL
                 );");
+
+            await context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS ProductReviews (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ProductId INTEGER NOT NULL,
+                    UserName TEXT NOT NULL,
+                    Rating INTEGER NOT NULL DEFAULT 5,
+                    Comment TEXT NOT NULL,
+                    CreatedAt TEXT NOT NULL,
+                    FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
+                );");
+
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync("ALTER TABLE Products ADD COLUMN Brand TEXT NULL;");
+            }
+            catch
+            {
+                // Bỏ qua nếu cột Brand đã tồn tại trong Products
+            }
         }
 
         // Thực thi cấu trúc bảng và hạt giống dữ liệu trực tiếp trong luồng khởi động

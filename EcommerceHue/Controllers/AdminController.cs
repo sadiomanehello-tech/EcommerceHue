@@ -1134,6 +1134,7 @@ namespace EcommerceHue.Controllers
                 product.IngredientsOrMaterials = string.IsNullOrWhiteSpace(product.IngredientsOrMaterials) ? null : product.IngredientsOrMaterials.Trim();
                 product.PackagingSpecs = string.IsNullOrWhiteSpace(product.PackagingSpecs) ? null : product.PackagingSpecs.Trim();
                 product.UsageAndStorage = string.IsNullOrWhiteSpace(product.UsageAndStorage) ? null : product.UsageAndStorage.Trim();
+                product.Brand = string.IsNullOrWhiteSpace(product.Brand) ? null : product.Brand.Trim();
                 product.CreatedAt = DateTime.UtcNow;
                 product.UpdatedAt = DateTime.UtcNow;
                 if (string.IsNullOrWhiteSpace(product.Slug))
@@ -1173,6 +1174,7 @@ namespace EcommerceHue.Controllers
             string? ingredientsOrMaterials,
             string? packagingSpecs,
             string? usageAndStorage,
+            string? brand,
             IFormFile? imageFile)
         {
             if (!IsAdminAuthorized()) return StatusCode(403);
@@ -1254,6 +1256,7 @@ namespace EcommerceHue.Controllers
                 product.IngredientsOrMaterials = string.IsNullOrWhiteSpace(ingredientsOrMaterials) ? null : ingredientsOrMaterials.Trim();
                 product.PackagingSpecs = string.IsNullOrWhiteSpace(packagingSpecs) ? null : packagingSpecs.Trim();
                 product.UsageAndStorage = string.IsNullOrWhiteSpace(usageAndStorage) ? null : usageAndStorage.Trim();
+                product.Brand = string.IsNullOrWhiteSpace(brand) ? null : brand.Trim();
                 product.IsAvailable = isAvailable;
                 product.UpdatedAt = DateTime.UtcNow;
 

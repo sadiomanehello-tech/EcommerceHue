@@ -73,6 +73,10 @@ public sealed class Product
     [MaxLength(2000)]
     public string? UsageAndStorage { get; set; }
 
+    /// <summary>Thương hiệu / Cơ sở sản xuất đặc sản Huế</summary>
+    [MaxLength(150)]
+    public string? Brand { get; set; }
+
     // =====================================================================
 
     /// <summary>Trạng thái đang bán hay ẩn</summary>

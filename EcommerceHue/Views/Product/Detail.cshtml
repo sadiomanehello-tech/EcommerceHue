@@ -19,13 +19,14 @@
     bool isTra     = prodName.Contains("trà") || prodName.Contains("sen") || catName.Contains("trà");
     bool isNemTre  = prodName.Contains("tré") || prodName.Contains("nem") || prodName.Contains("chả");
 
-    // 1. Thương hiệu / Nhãn hàng
-    string brandName = isHandicraft ? "Làng Nghề Nón Lá Truyền Thống Huế"
-                     : isMeXung  ? "Mè Xửng Cung Đình Thiên Hương"
-                     : isTomChua ? "Tôm Chua Cố Đô Trọng Tín"
-                     : isTra     ? "Trà Sen Cung Đình Đức Phượng"
-                     : isNemTre  ? "Nem Tré Gia Truyền Đông Ba"
-                     : "Đặc Sản Cố Đô Huế Chính Gốc";
+    // 1. Thương hiệu / Nhãn hàng (Đọc động từ Model.Brand, fallback Đặc Sản Truyền Thống Huế)
+    string brandName = !string.IsNullOrWhiteSpace(Model.Brand)
+        ? Model.Brand
+        : "Đặc Sản Truyền Thống Huế";
+
+    var reviewsList = ViewBag.Reviews as List<EcommerceHue.Models.ProductReview> ?? new List<EcommerceHue.Models.ProductReview>();
+    int reviewCount = ViewBag.ReviewCount is int rc ? rc : reviewsList.Count;
+    double averageRating = ViewBag.AverageRating is double ar ? ar : (reviewCount > 0 ? Math.Round(reviewsList.Average(r => r.Rating), 1) : 0.0);
 
     // 2. Định lượng tịnh / Quy cách (Ưu tiên Admin nhập riêng tại PackagingSpecs)
     string netWeight = !string.IsNullOrWhiteSpace(Model.PackagingSpecs) ? Model.PackagingSpecs
@@ -108,16 +109,13 @@
 
 <div class="container py-4">
 
-    <!-- BREADCRUMB ĐIỀU HƯỚNG -->
+    <!-- BREADCRUMB ĐIỀU HƯỚNG THU GỌN -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb py-2 px-3 rounded-pill bg-light border small">
-            <li class="breadcrumb-item">
-                <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Trang chủ</a>
-            </li>
             @if (Model.Category != null)
             {
                 <li class="breadcrumb-item">
-                    <a asp-controller="Home" asp-action="Index" asp-route-categoryId="@Model.CategoryId" class="text-decoration-none text-muted">
+                    <a asp-controller="Home" asp-action="Products" asp-route-categoryId="@Model.CategoryId" class="text-decoration-none text-muted fw-semibold">
                         @Model.Category.Name
                     </a>
                 </li>
@@ -191,10 +189,15 @@
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1 fw-bold">
                         ⚜️ @brandName
                     </span>
-                    <div class="d-flex align-items-center gap-1 text-warning small">
-                        <span>⭐⭐⭐⭐⭐</span>
-                        <span class="text-muted ms-1">(4.9/5 · 286 đánh giá)</span>
-                    </div>
+                    <a href="#reviews-section" class="d-flex align-items-center gap-1 text-warning small text-decoration-none">
+                        @{
+                            int fullStars = (int)Math.Round(averageRating, MidpointRounding.AwayFromZero);
+                        }
+                        <span>@(reviewCount > 0 ? new string('⭐', Math.Clamp(fullStars, 1, 5)) : "☆☆☆☆☆")</span>
+                        <span class="text-muted ms-1">
+                            @(reviewCount > 0 ? $"({averageRating:0.0}/5 · {reviewCount} đánh giá)" : "(Chưa có đánh giá)")
+                        </span>
+                    </a>
                 </div>
 
                 <!-- TÊN SẢN PHẨM -->
@@ -799,7 +802,127 @@
     </div>
 
     <!-- =========================================================================
-         KHU VỰC 3: SẢN PHẨM LIÊN QUAN CÙNG DANH MỤC
+         KHU VỰC 3: ĐÁNH GIÁ & PHẢN HỒI TỪ KHÁCH HÀNG
+         ========================================================================= -->
+    <section id="reviews-section" class="card rounded-4 border-0 shadow-sm p-3 p-md-4 mt-4 bg-white">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-2 border-bottom">
+            <h3 class="h5 fw-bold text-dark mb-0">
+                <span class="border-start border-warning border-4 ps-2">
+                    ⭐ Đánh giá &amp; Phản hồi từ khách hàng
+                </span>
+            </h3>
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2 small fw-semibold">
+                @reviewCount lượt đánh giá
+            </span>
+        </div>
+
+        @if (TempData["ReviewSuccess"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show rounded-3 small mb-4" role="alert">
+                ✅ @TempData["ReviewSuccess"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+        }
+        @if (TempData["ReviewError"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show rounded-3 small mb-4" role="alert">
+                ⚠️ @TempData["ReviewError"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+        }
+
+        <div class="row g-4">
+            <!-- CỘT TRÁI: TỔNG HỢP ĐIỂM SAO + FORM GỬI ĐÁNH GIÁ -->
+            <div class="col-lg-5">
+                <div class="p-4 rounded-4 border text-center mb-4" style="background-color: #FFFBF5; border-color: #f0e2ce !important;">
+                    <div class="display-5 fw-bold text-danger mb-1">
+                        @(reviewCount > 0 ? $"{averageRating:0.0}" : "0.0") <span class="fs-5 text-muted fw-normal">/ 5</span>
+                    </div>
+                    <div class="fs-5 text-warning mb-1">
+                        @(reviewCount > 0 ? new string('⭐', Math.Clamp((int)Math.Round(averageRating, MidpointRounding.AwayFromZero), 1, 5)) : "☆☆☆☆☆")
+                    </div>
+                    <div class="small text-muted">Dựa trên <strong>@reviewCount</strong> phản hồi thực tế của khách hàng</div>
+                </div>
+
+                <!-- Form gửi đánh giá mới -->
+                <div class="p-4 rounded-4 border bg-light">
+                    <h4 class="h6 fw-bold text-dark mb-3">✍️ Gửi đánh giá của bạn</h4>
+                    <form action="/Product/AddReview" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@Model.Id" />
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold d-block mb-1">Chọn mức đánh giá <span class="text-danger">*</span></label>
+                            <div class="d-flex flex-wrap gap-2">
+                                @for (int star = 5; star >= 1; star--)
+                                {
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="radio" name="rating" id="star-@star" value="@star" @(star == 5 ? "checked" : "") />
+                                        <label class="form-check-label small fw-semibold" for="star-@star">@star ⭐</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Họ và tên của bạn <span class="text-danger">*</span></label>
+                            <input type="text" name="userName" class="form-control form-control-sm" required maxlength="100"
+                                   placeholder="VD: Nguyễn Văn An (TP.HCM)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Nội dung nhận xét <span class="text-danger">*</span></label>
+                            <textarea name="comment" rows="3" class="form-control form-control-sm" required maxlength="1000"
+                                      placeholder="Chia sẻ cảm nhận của bạn về hương vị, đóng gói, giao hàng..."></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-warning btn-sm fw-bold rounded-pill px-4 text-dark w-100">
+                            🚀 Gửi đánh giá
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: DANH SÁCH BÌNH LUẬN (MỚI NHẤT LÊN ĐẦU) -->
+            <div class="col-lg-7">
+                @if (!reviewsList.Any())
+                {
+                    <div class="text-center py-5 bg-light rounded-4 border text-muted">
+                        <div class="fs-2 mb-2">💬</div>
+                        <p class="mb-0 small">Chưa có đánh giá nào cho sản phẩm này. Hãy là người đầu tiên chia sẻ cảm nhận!</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-grid gap-3">
+                        @foreach (var rev in reviewsList)
+                        {
+                            <div class="p-3 rounded-4 border bg-white shadow-xs">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <div class="fw-bold text-dark small">
+                                        👤 @rev.UserName
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-1" style="font-size: 0.7rem;">
+                                            ✔ Đã trải nghiệm
+                                        </span>
+                                    </div>
+                                    <div class="small text-muted">
+                                        📅 @rev.CreatedAt.AddHours(7).ToString("dd/MM/yyyy HH:mm")
+                                    </div>
+                                </div>
+                                <div class="text-warning small mb-2">
+                                    @(new string('⭐', Math.Clamp(rev.Rating, 1, 5)))
+                                </div>
+                                <p class="small text-dark mb-0 lh-base">@rev.Comment</p>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         KHU VỰC 4: SẢN PHẨM LIÊN QUAN CÙNG DANH MỤC
          ========================================================================= -->
     @if (ViewBag.RelatedProducts is IEnumerable<EcommerceHue.Models.Product> relatedList && relatedList.Any())
     {

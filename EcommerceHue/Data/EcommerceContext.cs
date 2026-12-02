@@ -25,6 +25,7 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
+    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
 
     // =========================================================================
     // Cấu hình Warning & Options
@@ -188,6 +189,27 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
             entity.Property(s => s.Value).HasMaxLength(1000);
             entity.Property(s => s.UpdatedAt).HasDefaultValueSql(defaultDateSql);
             entity.HasIndex(s => s.Key).IsUnique().HasDatabaseName("IX_SiteSettings_Key");
+        });
+
+        // --------------------------------------------------------------------
+        // ProductReview (Đánh giá & Phản hồi khách hàng)
+        // --------------------------------------------------------------------
+        modelBuilder.Entity<ProductReview>(entity =>
+        {
+            entity.ToTable("ProductReviews");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.UserName).IsRequired().HasMaxLength(100);
+            entity.Property(r => r.Rating).IsRequired().HasDefaultValue(5);
+            entity.Property(r => r.Comment).IsRequired().HasMaxLength(1000);
+            entity.Property(r => r.CreatedAt).HasDefaultValueSql(defaultDateSql);
+
+            entity.HasOne(r => r.Product)
+                  .WithMany()
+                  .HasForeignKey(r => r.ProductId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(r => new { r.ProductId, r.CreatedAt })
+                  .HasDatabaseName("IX_ProductReviews_ProductId_CreatedAt");
         });
 
         // --------------------------------------------------------------------

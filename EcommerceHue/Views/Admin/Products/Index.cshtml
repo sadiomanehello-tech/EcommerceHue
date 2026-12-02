@@ -189,6 +189,7 @@
                                             data-ingredients="@(item.IngredientsOrMaterials ?? "")"
                                             data-packaging="@(item.PackagingSpecs ?? "")"
                                             data-usage="@(item.UsageAndStorage ?? "")"
+                                            data-brand="@(item.Brand ?? "")"
                                             data-available="@(item.IsAvailable ? "true" : "false")">
                                         <i class="bi bi-pencil-square"></i> Sửa
                                     </button>
@@ -334,6 +335,10 @@
                 <span class="input-group-text">₫</span>
               </div>
             </div>
+            <div class="col-md-12">
+              <label class="form-label fw-semibold">Thương hiệu / Cơ sở sản xuất</label>
+              <input type="text" name="Brand" class="form-control" placeholder="VD: Mè Xửng Thiên Hương, Trà Cung Đình Đức Phượng, Mắm Ruốc Cô Ri..." maxlength="150" />
+            </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Số lượng tồn kho <span class="text-danger">*</span></label>
               <input type="number" name="StockQuantity" class="form-control fw-bold" placeholder="100" min="0" value="50" required />
@@ -476,6 +481,10 @@
                 <input type="number" name="price" id="editProductPrice" class="form-control fw-bold text-danger" min="0" step="1000" required />
                 <span class="input-group-text">₫</span>
               </div>
+            </div>
+            <div class="col-md-12">
+              <label class="form-label fw-semibold">Thương hiệu / Cơ sở sản xuất</label>
+              <input type="text" name="brand" id="editProductBrand" class="form-control" placeholder="VD: Mè Xửng Thiên Hương, Trà Cung Đình Đức Phượng, Mắm Ruốc Cô Ri..." maxlength="150" />
             </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Số lượng tồn kho <span class="text-danger">*</span></label>
@@ -817,6 +826,7 @@
                 const ingredients = this.dataset.ingredients || '';
                 const packaging = this.dataset.packaging || '';
                 const usage = this.dataset.usage || '';
+                const brand = this.dataset.brand || '';
 
                 document.getElementById('editProductId').value = id;
                 document.getElementById('editProductName').value = name;
@@ -834,6 +844,8 @@
                 if (elPack) elPack.value = packaging;
                 const elUse = document.getElementById('editProductUsage');
                 if (elUse) elUse.value = usage;
+                const elBrand = document.getElementById('editProductBrand');
+                if (elBrand) elBrand.value = brand;
 
                 // Cập nhật ảnh preview nếu có và reset file upload
                 updateImagePreview(image);

@@ -65,6 +65,9 @@ public static class SeedData
         // Đảm bảo bảng SiteSettings tồn tại và có cấu hình BrandLogoUrl, BrandName mặc định
         await EnsureSiteSettingsTableAndSeedAsync(context);
 
+        // Đảm bảo bảng ProductReviews tồn tại và khởi tạo đánh giá mẫu nếu đang trống
+        await EnsureProductReviewsTableAndSeedAsync(context, backupService);
+
         // 2. Khởi tạo danh mục đặc sản Huế mẫu CHỈ KHI bảng Categories đang trống hoàn toàn
         if (!await context.Categories.AnyAsync())
         {
@@ -466,7 +469,8 @@ public static class SeedData
             {
                 ("IngredientsOrMaterials", "ALTER TABLE Products ADD COLUMN IngredientsOrMaterials TEXT NULL;"),
                 ("PackagingSpecs", "ALTER TABLE Products ADD COLUMN PackagingSpecs TEXT NULL;"),
-                ("UsageAndStorage", "ALTER TABLE Products ADD COLUMN UsageAndStorage TEXT NULL;")
+                ("UsageAndStorage", "ALTER TABLE Products ADD COLUMN UsageAndStorage TEXT NULL;"),
+                ("Brand", "ALTER TABLE Products ADD COLUMN Brand TEXT NULL;")
             };
 
             foreach (var col in requiredColumns)
@@ -1053,6 +1057,91 @@ public static class SeedData
         catch (Exception ex)
         {
             Console.WriteLine($"=== [SEED SITE SETTINGS ERROR] {ex.Message} ===");
+        }
+    }
+
+    /// <summary>
+    /// Đảm bảo bảng ProductReviews tồn tại trong SQLite và khởi tạo 2-3 đánh giá mẫu chân thực cho mỗi sản phẩm khi bảng đang trống.
+    /// </summary>
+    private static async Task EnsureProductReviewsTableAndSeedAsync(EcommerceContext context, DatabaseBackupService? backupService)
+    {
+        var connectionString = context.Database.GetConnectionString();
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        try
+        {
+            SqliteConnection.ClearAllPools();
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+
+            using var createCmd = connection.CreateCommand();
+            createCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS ProductReviews (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ProductId INTEGER NOT NULL,
+                    UserName TEXT NOT NULL,
+                    Rating INTEGER NOT NULL DEFAULT 5,
+                    Comment TEXT NOT NULL,
+                    CreatedAt TEXT NOT NULL,
+                    FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
+                );";
+            await createCmd.ExecuteNonQueryAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SQLITE CREATE TABLE ERROR] Lỗi khi tạo bảng ProductReviews: {ex.Message} ===");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+        }
+
+        try
+        {
+            if (!await context.ProductReviews.AnyAsync())
+            {
+                var productIds = await context.Products.AsNoTracking().Select(p => p.Id).ToListAsync();
+                if (!productIds.Any()) return;
+
+                var now = DateTime.UtcNow;
+                var sampleTemplates = new (string UserName, int Rating, string Comment)[]
+                {
+                    ("Nguyễn Minh Anh (Hà Nội)", 5, "Đặc sản chuẩn vị Huế gốc, đóng gói hút chân không rất cẩn thận và sạch sẽ. Mình đặt làm quà biếu ai cũng khen ngon!"),
+                    ("Trần Quốc Bảo (TP.HCM)", 5, "Hạn sử dụng rất mới, giao hàng nhanh chóng. Hương vị đậm đà đúng chất Cố Đô, chắc chắn sẽ ủng hộ shop lâu dài."),
+                    ("Lê Thị Thu Hà (Đà Nẵng)", 4, "Chất lượng sản phẩm tuyệt vời, giá cả hợp lý, nhân viên tư vấn nhiệt tình. Hộp quà rất lịch sự và tinh tế.")
+                };
+
+                var reviewsToAdd = new List<ProductReview>();
+                foreach (var pid in productIds)
+                {
+                    for (int i = 0; i < sampleTemplates.Length; i++)
+                    {
+                        var tpl = sampleTemplates[i];
+                        reviewsToAdd.Add(new ProductReview
+                        {
+                            ProductId = pid,
+                            UserName = tpl.UserName,
+                            Rating = tpl.Rating,
+                            Comment = tpl.Comment,
+                            CreatedAt = now.AddDays(-(i + 1))
+                        });
+                    }
+                }
+
+                await context.ProductReviews.AddRangeAsync(reviewsToAdd);
+                await context.SaveChangesAsync();
+                Console.WriteLine($"=== [SEED DATA] Đã khởi tạo {reviewsToAdd.Count} đánh giá mẫu cho {productIds.Count} sản phẩm! ===");
+
+                if (backupService != null)
+                {
+                    try { await backupService.UploadDatabaseAsync(); } catch { }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SEED REVIEWS ERROR] {ex.Message} ===");
         }
     }
 }
