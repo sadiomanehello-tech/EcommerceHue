@@ -1083,10 +1083,29 @@ public static class SeedData
                     UserName TEXT NOT NULL,
                     Rating INTEGER NOT NULL DEFAULT 5,
                     Comment TEXT NOT NULL,
+                    ImageUrl TEXT NULL,
                     CreatedAt TEXT NOT NULL,
                     FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
                 );";
             await createCmd.ExecuteNonQueryAsync();
+
+            // Đảm bảo cột ImageUrl tồn tại nếu bảng ProductReviews được tạo từ phiên bản trước
+            var reviewCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var pragmaCmd = connection.CreateCommand())
+            {
+                pragmaCmd.CommandText = "PRAGMA table_info('ProductReviews');";
+                using var reader = await pragmaCmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    reviewCols.Add(reader.GetString(1));
+                }
+            }
+            if (!reviewCols.Contains("ImageUrl"))
+            {
+                using var alterCmd = connection.CreateCommand();
+                alterCmd.CommandText = "ALTER TABLE ProductReviews ADD COLUMN ImageUrl TEXT NULL;";
+                await alterCmd.ExecuteNonQueryAsync();
+            }
         }
         catch (Exception ex)
         {

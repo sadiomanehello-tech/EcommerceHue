@@ -78,12 +78,12 @@ public class ProductController(
     // =========================================================================
 
     /// <summary>
-    /// Tiếp nhận đánh giá mới của khách hàng, lưu vào SQLite và tự động sao lưu lên Supabase Storage.
+    /// Tiếp nhận đánh giá mới của khách hàng (kèm ảnh thực tế nếu có), lưu vào SQLite và tự động sao lưu lên Supabase Storage.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Route("Product/AddReview")]
-    public async Task<IActionResult> AddReview(int productId, string userName, int rating, string comment)
+    public async Task<IActionResult> AddReview(int productId, string userName, int rating, string comment, IFormFile? reviewImageFile)
     {
         if (productId <= 0)
             return RedirectToAction("Index", "Home");
@@ -104,12 +104,19 @@ public class ProductController(
                 return NotFound();
             }
 
+            string? uploadedImageUrl = null;
+            if (reviewImageFile != null && reviewImageFile.Length > 0)
+            {
+                uploadedImageUrl = await backupService.UploadPublicImageAsync(reviewImageFile);
+            }
+
             var review = new ProductReview
             {
                 ProductId = productId,
                 UserName = userName.Trim(),
                 Rating = clampedRating,
                 Comment = comment.Trim(),
+                ImageUrl = uploadedImageUrl,
                 CreatedAt = DateTime.UtcNow
             };
 

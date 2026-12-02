@@ -844,23 +844,27 @@
                     <div class="small text-muted">Dựa trên <strong>@reviewCount</strong> phản hồi thực tế của khách hàng</div>
                 </div>
 
-                <!-- Form gửi đánh giá mới -->
+                <!-- Form gửi đánh giá mới chuẩn Shopee -->
                 <div class="p-4 rounded-4 border bg-light">
                     <h4 class="h6 fw-bold text-dark mb-3">✍️ Gửi đánh giá của bạn</h4>
-                    <form action="/Product/AddReview" method="post">
+                    <form action="/Product/AddReview" method="post" enctype="multipart/form-data">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="productId" value="@Model.Id" />
+                        <input type="hidden" name="rating" id="reviewRatingInput" value="5" />
 
+                        <!-- Chọn 5 ngôi sao vàng lớn trực quan -->
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold d-block mb-1">Chọn mức đánh giá <span class="text-danger">*</span></label>
-                            <div class="d-flex flex-wrap gap-2">
-                                @for (int star = 5; star >= 1; star--)
-                                {
-                                    <div class="form-check form-check-inline m-0">
-                                        <input class="form-check-input" type="radio" name="rating" id="star-@star" value="@star" @(star == 5 ? "checked" : "") />
-                                        <label class="form-check-label small fw-semibold" for="star-@star">@star ⭐</label>
-                                    </div>
-                                }
+                            <label class="form-label small fw-semibold d-block mb-1">Chất lượng sản phẩm <span class="text-danger">*</span></label>
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <div class="hue-star-picker d-inline-flex gap-1" id="hueStarPicker" role="radiogroup" aria-label="Chọn số sao">
+                                    @for (int s = 1; s <= 5; s++)
+                                    {
+                                        <button type="button" class="hue-star-btn active" data-star="@s" aria-label="@s sao">&#9733;</button>
+                                    }
+                                </div>
+                                <span id="reviewRatingLabel" class="badge bg-warning text-dark rounded-pill px-2 py-1 fw-semibold small">
+                                    5/5 - Tuyệt vời
+                                </span>
                             </div>
                         </div>
 
@@ -870,10 +874,33 @@
                                    placeholder="VD: Nguyễn Văn An (TP.HCM)" />
                         </div>
 
+                        <!-- Thẻ gợi ý nhận xét nhanh (Quick Tags) -->
+                        <div class="mb-2">
+                            <div class="small fw-semibold text-dark mb-1">Gợi ý nhận xét nhanh:</div>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Đóng gói cẩn thận')">+ Đóng gói cẩn thận</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Hương vị chuẩn gốc Huế')">+ Hương vị chuẩn gốc Huế</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Hạn sử dụng mới')">+ Hạn sử dụng mới</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Giao hàng nhanh')">+ Giao hàng nhanh</button>
+                            </div>
+                        </div>
+
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">Nội dung nhận xét <span class="text-danger">*</span></label>
-                            <textarea name="comment" rows="3" class="form-control form-control-sm" required maxlength="1000"
+                            <textarea name="comment" id="reviewCommentInput" rows="3" class="form-control form-control-sm" required maxlength="1000"
                                       placeholder="Chia sẻ cảm nhận của bạn về hương vị, đóng gói, giao hàng..."></textarea>
+                        </div>
+
+                        <!-- Tải ảnh thực tế từ thiết bị -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold d-block mb-1" for="reviewImageFile">📷 Thêm ảnh chụp sản phẩm thực tế</label>
+                            <input type="file" name="reviewImageFile" id="reviewImageFile" accept="image/*"
+                                   class="form-control form-control-sm" onchange="previewReviewImage(this)" />
+                            <div id="reviewImagePreviewWrap" class="mt-2 d-none align-items-center gap-2">
+                                <img id="reviewImagePreviewImg" src="/images/placeholder.jpg" alt="Xem trước ảnh đánh giá"
+                                     class="rounded-3 border object-fit-cover" style="width: 68px; height: 68px;" />
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" onclick="clearReviewImagePreview()">✖ Xóa ảnh</button>
+                            </div>
                         </div>
 
                         <button type="submit" class="btn btn-warning btn-sm fw-bold rounded-pill px-4 text-dark w-100">
@@ -883,8 +910,33 @@
                 </div>
             </div>
 
-            <!-- CỘT PHẢI: DANH SÁCH BÌNH LUẬN (MỚI NHẤT LÊN ĐẦU) -->
+            <!-- CỘT PHẢI: THANH LỌC NHANH & DANH SÁCH BÌNH LUẬN (MỚI NHẤT LÊN ĐẦU) -->
             <div class="col-lg-7">
+                @{
+                    var fiveStarCount = reviewsList.Count(r => r.Rating == 5);
+                    var fourStarCount = reviewsList.Count(r => r.Rating == 4);
+                    var withImageCount = reviewsList.Count(r => !string.IsNullOrWhiteSpace(r.ImageUrl));
+                }
+                <!-- Thanh lọc nhanh chuẩn Shopee -->
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3 pb-2 border-bottom" id="reviewFilterBar">
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold btn-warning text-dark hue-rev-filter active"
+                            onclick="filterReviews('all', this)">
+                        Tất cả (@reviewCount)
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold btn-outline-secondary text-dark hue-rev-filter"
+                            onclick="filterReviews('5', this)">
+                        5 Sao (@fiveStarCount)
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold btn-outline-secondary text-dark hue-rev-filter"
+                            onclick="filterReviews('4', this)">
+                        4 Sao (@fourStarCount)
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold btn-outline-secondary text-dark hue-rev-filter"
+                            onclick="filterReviews('with-image', this)">
+                        📷 Có hình ảnh (@withImageCount)
+                    </button>
+                </div>
+
                 @if (!reviewsList.Any())
                 {
                     <div class="text-center py-5 bg-light rounded-4 border text-muted">
@@ -894,10 +946,13 @@
                 }
                 else
                 {
-                    <div class="d-grid gap-3">
+                    <div class="d-grid gap-3" id="reviewsListContainer">
                         @foreach (var rev in reviewsList)
                         {
-                            <div class="p-3 rounded-4 border bg-white shadow-xs">
+                            var hasImg = !string.IsNullOrWhiteSpace(rev.ImageUrl);
+                            <div class="p-3 rounded-4 border bg-white shadow-xs hue-review-item"
+                                 data-rating="@rev.Rating"
+                                 data-has-image="@(hasImg ? "true" : "false")">
                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                                     <div class="fw-bold text-dark small">
                                         👤 @rev.UserName
@@ -913,13 +968,43 @@
                                     @(new string('⭐', Math.Clamp(rev.Rating, 1, 5)))
                                 </div>
                                 <p class="small text-dark mb-0 lh-base">@rev.Comment</p>
+
+                                @if (hasImg)
+                                {
+                                    <div class="mt-2">
+                                        <img src="@rev.ImageUrl"
+                                             alt="Ảnh đánh giá từ @rev.UserName"
+                                             class="rounded-3 border object-fit-cover hue-review-thumb"
+                                             style="width: 80px; height: 80px; cursor: zoom-in;"
+                                             onclick="openReviewLightbox('@rev.ImageUrl')"
+                                             onerror="this.style.display='none'" />
+                                    </div>
+                                }
                             </div>
                         }
+                    </div>
+                    <div id="reviewFilterEmpty" class="text-center py-4 bg-light rounded-4 border text-muted d-none mt-2 small">
+                        Không có bình luận nào khớp với bộ lọc đã chọn.
                     </div>
                 }
             </div>
         </div>
     </section>
+
+    <!-- MODAL LIGHTBOX PHÓNG TO ẢNH ĐÁNH GIÁ -->
+    <div class="modal fade" id="reviewImageLightboxModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-dark border-0 rounded-4 overflow-hidden">
+                <div class="modal-header border-0 py-2 px-3">
+                    <span class="text-white small fw-semibold">📷 Ảnh thực tế từ khách hàng</span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-2 text-center bg-black">
+                    <img id="reviewLightboxImg" src="" alt="Ảnh phóng to" class="img-fluid rounded-3" style="max-height: 78vh;" />
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- =========================================================================
          KHU VỰC 4: SẢN PHẨM LIÊN QUAN CÙNG DANH MỤC
@@ -1116,4 +1201,155 @@
         border-radius: 6px;
         display: inline-block;
     }
+
+    .hue-star-btn {
+        background: none;
+        border: none;
+        padding: 0 2px;
+        font-size: 1.75rem;
+        line-height: 1;
+        color: #d1d5db;
+        cursor: pointer;
+        transition: transform .12s ease, color .12s ease;
+    }
+    .hue-star-btn.active,
+    .hue-star-btn.hovered {
+        color: #f59e0b;
+        transform: scale(1.08);
+    }
+    .hue-quick-tag {
+        font-size: 0.75rem;
+        padding: 3px 10px;
+    }
+    .hue-quick-tag:hover {
+        background-color: #fff3cd;
+        border-color: #ffc107;
+        color: #212529;
+    }
+    .hue-review-thumb {
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .hue-review-thumb:hover {
+        transform: scale(1.05);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
 </style>
+
+<script>
+// ============================================================================
+// TƯƠNG TÁC ĐÁNH GIÁ CHUẨN SHOPEE (CHỌN SAO, QUICK TAGS, LỌC & LIGHTBOX)
+// ============================================================================
+(function initShopeeReviewControls() {
+    const picker = document.getElementById('hueStarPicker');
+    const hiddenInput = document.getElementById('reviewRatingInput');
+    const labelEl = document.getElementById('reviewRatingLabel');
+    if (!picker || !hiddenInput || !labelEl) return;
+
+    const ratingLabels = {
+        1: '1/5 - Tệ',
+        2: '2/5 - Không hài lòng',
+        3: '3/5 - Bình thường',
+        4: '4/5 - Hài lòng',
+        5: '5/5 - Tuyệt vời'
+    };
+
+    const starBtns = Array.from(picker.querySelectorAll('.hue-star-btn'));
+
+    function renderStars(val, isHover) {
+        starBtns.forEach(btn => {
+            const s = parseInt(btn.dataset.star, 10);
+            btn.classList.toggle('active', !isHover && s <= val);
+            btn.classList.toggle('hovered', isHover && s <= val);
+        });
+        labelEl.textContent = ratingLabels[val] || '5/5 - Tuyệt vời';
+    }
+
+    starBtns.forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+            renderStars(parseInt(btn.dataset.star, 10), true);
+        });
+        btn.addEventListener('click', () => {
+            const chosen = parseInt(btn.dataset.star, 10);
+            hiddenInput.value = chosen;
+            renderStars(chosen, false);
+        });
+    });
+
+    picker.addEventListener('mouseleave', () => {
+        renderStars(parseInt(hiddenInput.value || '5', 10), false);
+    });
+})();
+
+function appendReviewTag(phrase) {
+    const textarea = document.getElementById('reviewCommentInput');
+    if (!textarea) return;
+    const current = textarea.value.trim();
+    if (current.toLowerCase().includes(phrase.toLowerCase())) {
+        textarea.focus();
+        return;
+    }
+    textarea.value = current ? `${current}. ${phrase}` : phrase;
+    textarea.focus();
+}
+
+function previewReviewImage(input) {
+    const wrap = document.getElementById('reviewImagePreviewWrap');
+    const img = document.getElementById('reviewImagePreviewImg');
+    if (!wrap || !img || !input.files || !input.files[0]) {
+        if (wrap) wrap.classList.add('d-none');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+        img.src = e.target.result;
+        wrap.classList.remove('d-none');
+        wrap.classList.add('d-flex');
+    };
+    reader.readAsDataURL(input.files[0]);
+}
+
+function clearReviewImagePreview() {
+    const input = document.getElementById('reviewImageFile');
+    const wrap = document.getElementById('reviewImagePreviewWrap');
+    if (input) input.value = '';
+    if (wrap) {
+        wrap.classList.add('d-none');
+        wrap.classList.remove('d-flex');
+    }
+}
+
+function filterReviews(mode, btn) {
+    document.querySelectorAll('.hue-rev-filter').forEach(b => {
+        b.classList.remove('btn-warning', 'text-dark', 'active');
+        b.classList.add('btn-outline-secondary', 'text-dark');
+    });
+    if (btn) {
+        btn.classList.remove('btn-outline-secondary');
+        btn.classList.add('btn-warning', 'text-dark', 'active');
+    }
+
+    const items = document.querySelectorAll('.hue-review-item');
+    let visibleCount = 0;
+    items.forEach(item => {
+        const rating = item.dataset.rating;
+        const hasImg = item.dataset.hasImage === 'true';
+        const show = mode === 'all'
+                  || (mode === 'with-image' && hasImg)
+                  || (mode === rating);
+        item.classList.toggle('d-none', !show);
+        if (show) visibleCount++;
+    });
+
+    const emptyEl = document.getElementById('reviewFilterEmpty');
+    if (emptyEl) emptyEl.classList.toggle('d-none', visibleCount > 0);
+}
+
+function openReviewLightbox(url) {
+    const modalEl = document.getElementById('reviewImageLightboxModal');
+    const imgEl = document.getElementById('reviewLightboxImg');
+    if (!modalEl || !imgEl || !url) return;
+    imgEl.src = url;
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+}
+</script>

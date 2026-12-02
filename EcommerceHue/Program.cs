@@ -269,6 +269,15 @@ using (var scope = app.Services.CreateScope())
             {
                 // Bỏ qua nếu cột Brand đã tồn tại trong Products
             }
+
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync("ALTER TABLE ProductReviews ADD COLUMN ImageUrl TEXT NULL;");
+            }
+            catch
+            {
+                // Bỏ qua nếu cột ImageUrl đã tồn tại trong ProductReviews
+            }
         }
 
         // Thực thi cấu trúc bảng và hạt giống dữ liệu trực tiếp trong luồng khởi động

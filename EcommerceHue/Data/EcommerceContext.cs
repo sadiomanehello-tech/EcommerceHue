@@ -201,6 +201,7 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
             entity.Property(r => r.UserName).IsRequired().HasMaxLength(100);
             entity.Property(r => r.Rating).IsRequired().HasDefaultValue(5);
             entity.Property(r => r.Comment).IsRequired().HasMaxLength(1000);
+            entity.Property(r => r.ImageUrl).HasMaxLength(500);
             entity.Property(r => r.CreatedAt).HasDefaultValueSql(defaultDateSql);
 
             entity.HasOne(r => r.Product)

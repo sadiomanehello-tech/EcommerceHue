@@ -23,6 +23,9 @@ public class ProductReview
     [StringLength(1000, ErrorMessage = "Nhận xét tối đa 1000 ký tự.")]
     public string Comment { get; set; } = string.Empty;
 
+    [StringLength(500)]
+    public string? ImageUrl { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Product? Product { get; set; }
