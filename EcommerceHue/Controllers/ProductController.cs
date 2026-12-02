@@ -40,17 +40,28 @@ public class ProductController(
             return NotFound();
         }
 
-        // 2. Lấy danh sách đánh giá khách hàng mới nhất lên đầu & tính toán điểm sao trung bình
-        var reviews = await context.ProductReviews
+        // 2. Lấy toàn bộ đánh giá: tách đánh giá gốc (ParentReviewId == null) và câu trả lời con
+        var allReviews = await context.ProductReviews
             .AsNoTracking()
             .Where(r => r.ProductId == id)
-            .OrderByDescending(r => r.CreatedAt)
             .ToListAsync();
 
-        var reviewCount = reviews.Count;
-        var averageRating = reviewCount > 0 ? Math.Round(reviews.Average(r => r.Rating), 1) : 0.0;
+        var rootReviews = allReviews
+            .Where(r => r.ParentReviewId == null)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToList();
 
-        ViewBag.Reviews = reviews;
+        var repliesByParentId = allReviews
+            .Where(r => r.ParentReviewId.HasValue)
+            .OrderBy(r => r.CreatedAt)
+            .GroupBy(r => r.ParentReviewId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var reviewCount = rootReviews.Count;
+        var averageRating = reviewCount > 0 ? Math.Round(rootReviews.Average(r => r.Rating), 1) : 0.0;
+
+        ViewBag.Reviews = rootReviews;
+        ViewBag.RepliesByParentId = repliesByParentId;
         ViewBag.ReviewCount = reviewCount;
         ViewBag.AverageRating = averageRating;
 
@@ -133,6 +144,72 @@ public class ProductController(
         {
             logger.LogError(ex, "[ProductReview] Lỗi khi lưu đánh giá sản phẩm #{ProductId}: {Message}", productId, ex.Message);
             TempData["ReviewError"] = "Không thể gửi đánh giá lúc này. Vui lòng thử lại sau.";
+        }
+
+        return Redirect($"/Product/Detail/{productId}#reviews-section");
+    }
+
+    // =========================================================================
+    // ACTION: Trả lời bình luận đánh giá – POST /Product/ReplyReview
+    // =========================================================================
+
+    /// <summary>
+    /// Tiếp nhận phản hồi dưới mỗi bình luận đánh giá (giữa Cửa hàng và Khách hàng), lưu SQLite và đồng bộ Supabase Storage.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Route("Product/ReplyReview")]
+    public async Task<IActionResult> ReplyReview(int productId, int parentReviewId, string? userName, string comment)
+    {
+        if (productId <= 0 || parentReviewId <= 0)
+            return RedirectToAction("Index", "Home");
+
+        bool isAdmin = User.IsInRole("Admin") || HttpContext.Session.GetString("IsAdmin") == "true";
+        var resolvedName = string.IsNullOrWhiteSpace(userName)
+            ? (isAdmin ? "Đặc Sản Cố Đô (Quản trị viên)" : string.Empty)
+            : userName.Trim();
+
+        if (string.IsNullOrWhiteSpace(resolvedName) || string.IsNullOrWhiteSpace(comment))
+        {
+            TempData["ReviewError"] = "Vui lòng nhập đầy đủ Tên và Nội dung phản hồi.";
+            return Redirect($"/Product/Detail/{productId}#reviews-section");
+        }
+
+        try
+        {
+            var parentExists = await context.ProductReviews
+                .AnyAsync(r => r.Id == parentReviewId && r.ProductId == productId && r.ParentReviewId == null);
+
+            if (!parentExists)
+            {
+                TempData["ReviewError"] = "Không tìm thấy bình luận gốc để trả lời.";
+                return Redirect($"/Product/Detail/{productId}#reviews-section");
+            }
+
+            var reply = new ProductReview
+            {
+                ProductId = productId,
+                ParentReviewId = parentReviewId,
+                UserName = resolvedName,
+                Rating = 5,
+                Comment = comment.Trim(),
+                IsAdminReply = isAdmin,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await context.ProductReviews.AddAsync(reply);
+            await context.SaveChangesAsync();
+            await backupService.UploadDatabaseAsync();
+
+            logger.LogInformation("[ProductReview-Reply] Đã thêm phản hồi cho Review #{ParentId} (IsAdmin={IsAdmin}) từ '{UserName}'",
+                parentReviewId, isAdmin, resolvedName);
+
+            TempData["ReviewSuccess"] = "Đã gửi phản hồi bình luận thành công!";
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "[ProductReview-Reply] Lỗi khi gửi phản hồi cho Review #{ParentId}: {Message}", parentReviewId, ex.Message);
+            TempData["ReviewError"] = "Không thể gửi phản hồi lúc này. Vui lòng thử lại sau.";
         }
 
         return Redirect($"/Product/Detail/{productId}#reviews-section");

@@ -278,6 +278,24 @@ using (var scope = app.Services.CreateScope())
             {
                 // Bỏ qua nếu cột ImageUrl đã tồn tại trong ProductReviews
             }
+
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync("ALTER TABLE ProductReviews ADD COLUMN ParentReviewId INTEGER NULL;");
+            }
+            catch
+            {
+                // Bỏ qua nếu cột ParentReviewId đã tồn tại trong ProductReviews
+            }
+
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync("ALTER TABLE ProductReviews ADD COLUMN IsAdminReply INTEGER NOT NULL DEFAULT 0;");
+            }
+            catch
+            {
+                // Bỏ qua nếu cột IsAdminReply đã tồn tại trong ProductReviews
+            }
         }
 
         // Thực thi cấu trúc bảng và hạt giống dữ liệu trực tiếp trong luồng khởi động

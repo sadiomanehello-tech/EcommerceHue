@@ -26,6 +26,10 @@ public class ProductReview
     [StringLength(500)]
     public string? ImageUrl { get; set; }
 
+    public int? ParentReviewId { get; set; }
+
+    public bool IsAdminReply { get; set; } = false;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Product? Product { get; set; }

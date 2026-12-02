@@ -1084,12 +1084,14 @@ public static class SeedData
                     Rating INTEGER NOT NULL DEFAULT 5,
                     Comment TEXT NOT NULL,
                     ImageUrl TEXT NULL,
+                    ParentReviewId INTEGER NULL,
+                    IsAdminReply INTEGER NOT NULL DEFAULT 0,
                     CreatedAt TEXT NOT NULL,
                     FOREIGN KEY (ProductId) REFERENCES Products(Id) ON DELETE CASCADE
                 );";
             await createCmd.ExecuteNonQueryAsync();
 
-            // Đảm bảo cột ImageUrl tồn tại nếu bảng ProductReviews được tạo từ phiên bản trước
+            // Đảm bảo các cột mở rộng tồn tại nếu bảng ProductReviews được tạo từ phiên bản trước
             var reviewCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var pragmaCmd = connection.CreateCommand())
             {
@@ -1100,11 +1102,20 @@ public static class SeedData
                     reviewCols.Add(reader.GetString(1));
                 }
             }
-            if (!reviewCols.Contains("ImageUrl"))
+            var requiredReviewCols = new (string Col, string Sql)[]
             {
-                using var alterCmd = connection.CreateCommand();
-                alterCmd.CommandText = "ALTER TABLE ProductReviews ADD COLUMN ImageUrl TEXT NULL;";
-                await alterCmd.ExecuteNonQueryAsync();
+                ("ImageUrl", "ALTER TABLE ProductReviews ADD COLUMN ImageUrl TEXT NULL;"),
+                ("ParentReviewId", "ALTER TABLE ProductReviews ADD COLUMN ParentReviewId INTEGER NULL;"),
+                ("IsAdminReply", "ALTER TABLE ProductReviews ADD COLUMN IsAdminReply INTEGER NOT NULL DEFAULT 0;")
+            };
+            foreach (var col in requiredReviewCols)
+            {
+                if (!reviewCols.Contains(col.Col))
+                {
+                    using var alterCmd = connection.CreateCommand();
+                    alterCmd.CommandText = col.Sql;
+                    await alterCmd.ExecuteNonQueryAsync();
+                }
             }
         }
         catch (Exception ex)
