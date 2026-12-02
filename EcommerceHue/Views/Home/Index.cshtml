@@ -270,7 +270,11 @@
                    asp-route-searchString="@Model.SearchString"
                    class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-3 hue-category-item @(Model.SelectedCategoryId == null ? "active hue-category-active" : "")">
                     <span class="d-flex align-items-center gap-2">
-                        <span>🍽️</span>
+                        <img src="@Model.AllProductsImageUrl"
+                             alt="Tất cả đặc sản"
+                             class="rounded-circle border flex-shrink-0"
+                             style="width: 32px; height: 32px; object-fit: cover;"
+                             onerror="this.src='/images/placeholder.jpg'" />
                         <span>Tất cả đặc sản</span>
                     </span>
                     <span class="badge rounded-pill @(Model.SelectedCategoryId == null ? "bg-white text-dark" : "bg-light text-secondary border")">
@@ -283,17 +287,18 @@
                 {
                     var isSelected = Model.SelectedCategoryId == category.Id;
                     var count = Model.CategoryProductCounts.GetValueOrDefault(category.Id, 0);
-                    var icon = category.Name.Contains("Mè xửng") ? "🍬"
-                             : category.Name.Contains("Tôm chua") ? "🦐"
-                             : category.Name.Contains("Trà") ? "🍵"
-                             : "🏮";
+                    var catImgUrl = Model.CategoryImages.GetValueOrDefault(category.Id, "/images/placeholder.jpg");
 
                     <a asp-action="Index"
                        asp-route-categoryId="@category.Id"
                        asp-route-searchString="@Model.SearchString"
                        class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-3 hue-category-item @(isSelected ? "active hue-category-active" : "")">
                         <span class="d-flex align-items-center gap-2">
-                            <span>@icon</span>
+                            <img src="@catImgUrl"
+                                 alt="@category.Name"
+                                 class="rounded-circle border flex-shrink-0"
+                                 style="width: 32px; height: 32px; object-fit: cover;"
+                                 onerror="this.src='/images/placeholder.jpg'" />
                             <span>@category.Name</span>
                         </span>
                         <span class="badge rounded-pill @(isSelected ? "bg-white text-dark" : "bg-light text-secondary border")">

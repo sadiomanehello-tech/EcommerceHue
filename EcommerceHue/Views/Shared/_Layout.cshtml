@@ -1,3 +1,21 @@
+@inject EcommerceHue.Data.EcommerceContext LayoutDbContext
+@using Microsoft.EntityFrameworkCore
+@{
+    var brandLogoUrl = "";
+    var brandName = "Đặc sản Huế";
+    try
+    {
+        var siteSettings = LayoutDbContext.SiteSettings.AsNoTracking().ToList();
+        var logoVal = siteSettings.FirstOrDefault(s => s.Key == "BrandLogoUrl")?.Value;
+        var nameVal = siteSettings.FirstOrDefault(s => s.Key == "BrandName")?.Value;
+        if (!string.IsNullOrWhiteSpace(logoVal)) brandLogoUrl = logoVal;
+        if (!string.IsNullOrWhiteSpace(nameVal)) brandName = nameVal;
+    }
+    catch
+    {
+        // Giữ giá trị mặc định nếu bảng chưa sẵn sàng
+    }
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -16,8 +34,19 @@
         <nav class="navbar navbar-expand-lg navbar-dark bg-dark hue-navbar border-bottom shadow-sm">
             <div class="container">
                 <!-- Logo / Brand -->
-                <a class="navbar-brand fw-bold hue-brand" asp-area="" asp-controller="Home" asp-action="Index">
-                    🏮 Đặc sản Huế
+                <a class="navbar-brand fw-bold hue-brand d-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index">
+                    @if (!string.IsNullOrWhiteSpace(brandLogoUrl))
+                    {
+                        <img src="@brandLogoUrl" alt="@brandName"
+                             class="rounded-circle object-fit-cover border border-warning-subtle"
+                             style="width: 36px; height: 36px;"
+                             onerror="this.style.display='none'" />
+                    }
+                    else
+                    {
+                        <span>🏮</span>
+                    }
+                    <span>@brandName</span>
                 </a>
 
                 <!-- Toggle button (mobile) -->
@@ -176,8 +205,18 @@
                 <!-- CỘT 1: GIỚI THIỆU THƯƠNG HIỆU -->
                 <div class="col-lg-3 col-md-6">
                     <div class="hue-footer-brand d-flex align-items-center gap-2 mb-3">
-                        <span class="fs-3">🏮</span>
-                        <h4 class="h5 fw-bold text-dark mb-0 text-uppercase tracking-wider">Đặc Sản Xứ Huế</h4>
+                        @if (!string.IsNullOrWhiteSpace(brandLogoUrl))
+                        {
+                            <img src="@brandLogoUrl" alt="@brandName"
+                                 class="rounded-circle object-fit-cover border border-warning-subtle"
+                                 style="width: 36px; height: 36px;"
+                                 onerror="this.style.display='none'" />
+                        }
+                        else
+                        {
+                            <span class="fs-3">🏮</span>
+                        }
+                        <h4 class="h5 fw-bold text-dark mb-0 text-uppercase tracking-wider">@brandName</h4>
                     </div>
                     <p class="text-muted small leading-relaxed mb-3">
                         Sứ mệnh gìn giữ và mang trọn hương vị ẩm thực cung đình, các món quà đặc sản Huế chính gốc (mè xửng, tôm chua, trà cung đình, tré...) tươi ngon, chuẩn vị truyền thống đến mọi miền đất nước.

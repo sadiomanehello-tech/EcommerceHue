@@ -241,6 +241,14 @@ using (var scope = app.Services.CreateScope())
                     CreatedAt TEXT NOT NULL,
                     UpdatedAt TEXT NULL
                 );");
+
+            await context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS SiteSettings (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Key TEXT NOT NULL UNIQUE,
+                    Value TEXT NULL,
+                    UpdatedAt TEXT NOT NULL
+                );");
         }
 
         // Thực thi cấu trúc bảng và hạt giống dữ liệu trực tiếp trong luồng khởi động

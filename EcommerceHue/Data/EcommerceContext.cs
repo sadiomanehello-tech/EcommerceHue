@@ -24,6 +24,7 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
     public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<Banner> Banners => Set<Banner>();
+    public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
 
     // =========================================================================
     // Cấu hình Warning & Options
@@ -174,6 +175,19 @@ public sealed class EcommerceContext(DbContextOptions<EcommerceContext> options)
 
             entity.HasIndex(b => new { b.IsPublished, b.IsFeatured })
                   .HasDatabaseName("IX_BlogPosts_Publish_Featured");
+        });
+
+        // --------------------------------------------------------------------
+        // SiteSetting (Cấu hình thương hiệu động: BrandLogoUrl, BrandName)
+        // --------------------------------------------------------------------
+        modelBuilder.Entity<SiteSetting>(entity =>
+        {
+            entity.ToTable("SiteSettings");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Key).IsRequired().HasMaxLength(100);
+            entity.Property(s => s.Value).HasMaxLength(1000);
+            entity.Property(s => s.UpdatedAt).HasDefaultValueSql(defaultDateSql);
+            entity.HasIndex(s => s.Key).IsUnique().HasDatabaseName("IX_SiteSettings_Key");
         });
 
         // --------------------------------------------------------------------

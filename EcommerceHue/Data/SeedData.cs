@@ -62,6 +62,9 @@ public static class SeedData
         // Đảm bảo bảng BlogPosts tồn tại và có 4 bài viết mẫu chuẩn cố đô nếu bảng trống hoàn toàn
         await EnsureBlogPostsTableAndSeedAsync(context, backupService);
 
+        // Đảm bảo bảng SiteSettings tồn tại và có cấu hình BrandLogoUrl, BrandName mặc định
+        await EnsureSiteSettingsTableAndSeedAsync(context);
+
         // 2. Khởi tạo danh mục đặc sản Huế mẫu CHỈ KHI bảng Categories đang trống hoàn toàn
         if (!await context.Categories.AnyAsync())
         {
@@ -986,6 +989,70 @@ public static class SeedData
         catch (Exception ex)
         {
             Console.WriteLine($"=== [SEED BLOG ERROR] Lỗi khi khởi tạo dữ liệu BlogPosts: {ex.Message} ===");
+        }
+    }
+
+    /// <summary>
+    /// Đảm bảo bảng SiteSettings tồn tại trong SQLite và khởi tạo BrandName, BrandLogoUrl mặc định nếu chưa có.
+    /// </summary>
+    private static async Task EnsureSiteSettingsTableAndSeedAsync(EcommerceContext context)
+    {
+        var connectionString = context.Database.GetConnectionString();
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        try
+        {
+            SqliteConnection.ClearAllPools();
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+
+            using var createCmd = connection.CreateCommand();
+            createCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS SiteSettings (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Key TEXT NOT NULL UNIQUE,
+                    Value TEXT NULL,
+                    UpdatedAt TEXT NOT NULL
+                );";
+            await createCmd.ExecuteNonQueryAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SQLITE CREATE TABLE ERROR] Lỗi khi tạo bảng SiteSettings: {ex.Message} ===");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+        }
+
+        try
+        {
+            if (!await context.SiteSettings.AnyAsync(s => s.Key == "BrandName"))
+            {
+                await context.SiteSettings.AddAsync(new SiteSetting
+                {
+                    Key = "BrandName",
+                    Value = "Đặc sản Huế",
+                    UpdatedAt = DateTime.UtcNow
+                });
+            }
+
+            if (!await context.SiteSettings.AnyAsync(s => s.Key == "BrandLogoUrl"))
+            {
+                await context.SiteSettings.AddAsync(new SiteSetting
+                {
+                    Key = "BrandLogoUrl",
+                    Value = "",
+                    UpdatedAt = DateTime.UtcNow
+                });
+            }
+
+            await context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== [SEED SITE SETTINGS ERROR] {ex.Message} ===");
         }
     }
 }

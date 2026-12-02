@@ -79,17 +79,44 @@ public class HomeController(
             .ThenBy(c => c.Id)
             .ToListAsync();
 
-        // 2. Thống kê số lượng sản phẩm theo từng danh mục đang kích hoạt
-        var categoryCounts = await context.Products
+        // 2. Thống kê số lượng sản phẩm theo từng danh mục đang kích hoạt + ảnh đại diện danh mục
+        var activeProductSnapshots = await context.Products
             .AsNoTracking()
             .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive))
-            .GroupBy(p => p.CategoryId)
-            .Select(g => new { CategoryId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.CategoryId, x => x.Count);
+            .OrderBy(p => p.Id)
+            .Select(p => new { p.CategoryId, p.ImageUrl })
+            .ToListAsync();
 
-        var totalAllCount = await context.Products
-            .AsNoTracking()
-            .CountAsync(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
+        var categoryCounts = activeProductSnapshots
+            .GroupBy(p => p.CategoryId)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var firstProductImageByCat = activeProductSnapshots
+            .Where(p => !string.IsNullOrWhiteSpace(p.ImageUrl))
+            .GroupBy(p => p.CategoryId)
+            .ToDictionary(g => g.Key, g => g.First().ImageUrl!);
+
+        var categoryImages = new Dictionary<int, string>();
+        foreach (var cat in categories)
+        {
+            if (!string.IsNullOrWhiteSpace(cat.ImageUrl))
+            {
+                categoryImages[cat.Id] = cat.ImageUrl;
+            }
+            else if (firstProductImageByCat.TryGetValue(cat.Id, out var fallbackImg))
+            {
+                categoryImages[cat.Id] = fallbackImg;
+            }
+            else
+            {
+                categoryImages[cat.Id] = "/images/placeholder.jpg";
+            }
+        }
+
+        var allProductsImageUrl = banners.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b.ImageUrl))?.ImageUrl
+            ?? "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&h=600&fit=crop&q=80";
+
+        var totalAllCount = activeProductSnapshots.Count;
 
         // 3. Khởi tạo truy vấn lọc sản phẩm (chỉ hiển thị sản phẩm thuộc danh mục đang hoạt động)
         var query = context.Products
@@ -221,6 +248,8 @@ public class HomeController(
             Products               = products,
             Categories             = categories,
             CategoryProductCounts  = categoryCounts,
+            CategoryImages         = categoryImages,
+            AllProductsImageUrl    = allProductsImageUrl,
             SearchString           = searchString?.Trim(),
             SelectedCategoryId     = categoryId,
             SelectedCategoryName   = selectedCategoryName,

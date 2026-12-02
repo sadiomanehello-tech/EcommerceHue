@@ -141,6 +141,9 @@
         </div>
     </div>
 
+    <!-- THÔNG BÁO KẾT QUẢ ĐĂNG LÊN FANPAGE FACEBOOK -->
+    <div id="fbPublishResultAlert" class="d-none mb-3"></div>
+
     <!-- BẢNG DANH SÁCH BÀI VIẾT BLOG -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5">
         <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -160,7 +163,7 @@
                         <th class="text-center" style="width: 100px;">Nổi bật</th>
                         <th class="text-center" style="width: 130px;">Trạng thái</th>
                         <th style="width: 150px;">Thống kê</th>
-                        <th class="text-end pe-4" style="width: 150px;">Thao tác</th>
+                        <th class="text-end pe-4" style="width: 260px;">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -220,19 +223,28 @@
                                     <div>📅 @item.CreatedAt.AddHours(7).ToString("dd/MM/yyyy")</div>
                                 </td>
                                 <td class="text-end pe-4">
-                                    <div class="btn-group btn-group-sm">
+                                    <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
                                         <button type="button"
-                                                class="btn btn-outline-primary fw-semibold"
-                                                onclick="openEditBlogModal(@item.Id)"
-                                                title="Chỉnh sửa bài viết">
-                                            <i class="bi bi-pencil-square"></i> Sửa
+                                                class="btn btn-sm fw-semibold text-white"
+                                                style="background-color: #1877F2;"
+                                                onclick="publishToFacebook(@item.Id, this)"
+                                                title="Tự động đăng bài kèm link về website lên Fanpage Facebook">
+                                            📘 Đăng lên Fanpage
                                         </button>
-                                        <button type="button"
-                                                class="btn btn-outline-danger"
-                                                onclick="deleteBlog(@item.Id, '@Html.Raw(item.Title.Replace("'", "\\'"))')"
-                                                title="Xóa bài viết">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                        <div class="btn-group btn-group-sm">
+                                            <button type="button"
+                                                    class="btn btn-outline-primary fw-semibold"
+                                                    onclick="openEditBlogModal(@item.Id)"
+                                                    title="Chỉnh sửa bài viết">
+                                                <i class="bi bi-pencil-square"></i> Sửa
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-outline-danger"
+                                                    onclick="deleteBlog(@item.Id, '@Html.Raw(item.Title.Replace("'", "\\'"))')"
+                                                    title="Xóa bài viết">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
@@ -598,6 +610,53 @@ async function deleteBlog(id, title) {
         }
     } catch {
         alert('Lỗi kết nối máy chủ.');
+    }
+}
+
+async function publishToFacebook(id, btn) {
+    if (!confirm('Đăng bài viết này lên Fanpage Facebook chính thức kèm đường dẫn về Website?')) return;
+
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang đăng...';
+
+    const alertBox = document.getElementById('fbPublishResultAlert');
+    if (alertBox) alertBox.className = 'd-none';
+
+    try {
+        const res = await fetch('/Admin/Blogs/PublishToFacebook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `id=${id}`
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            if (alertBox) {
+                alertBox.className = 'alert alert-success alert-dismissible fade show rounded-3 shadow-xs mb-3';
+                alertBox.innerHTML = `
+                    <div>✅ <strong>${data.message}</strong>
+                    ${data.postUrl ? `— <a href="${data.postUrl}" target="_blank" rel="noopener noreferrer" class="fw-bold text-decoration-underline">Xem bài viết trên Facebook ↗</a>` : ''}
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+            }
+        } else {
+            if (typeof showToast === 'function') showToast(data.message || 'Đăng bài thất bại.', 'error');
+            if (alertBox) {
+                alertBox.className = 'alert alert-danger alert-dismissible fade show rounded-3 shadow-xs mb-3';
+                alertBox.innerHTML = `
+                    <div>❌ <strong>Không thể đăng lên Fanpage:</strong> ${data.message}</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+            }
+        }
+    } catch {
+        alert('Lỗi kết nối máy chủ khi gọi Meta Graph API.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
     }
 }
 </script>

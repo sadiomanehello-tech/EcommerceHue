@@ -64,6 +64,62 @@
         </div>
     }
 
+    <!-- KHUNG CÀI ĐẶT LOGO THƯƠNG HIỆU ĐỘNG -->
+    @{
+        var currentBrandLogo = ViewBag.BrandLogoUrl as string ?? "";
+        var currentBrandName = ViewBag.BrandName as string ?? "Đặc sản Huế";
+    }
+    <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: #fffcf7; border: 1px solid #f0e6d8 !important;">
+        <div class="card-body p-3 p-md-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    @if (!string.IsNullOrWhiteSpace(currentBrandLogo))
+                    {
+                        <img src="@currentBrandLogo" alt="@currentBrandName"
+                             class="rounded-circle border object-fit-cover shadow-xs"
+                             style="width: 38px; height: 38px;"
+                             onerror="this.style.display='none'" />
+                    }
+                    else
+                    {
+                        <span class="fs-3">🏮</span>
+                    }
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark">🏷️ Cài đặt Logo Thương hiệu</h5>
+                        <div class="small text-muted">Hiển thị đồng bộ trên thanh Header và Chân trang toàn hệ thống.</div>
+                    </div>
+                </div>
+                <form action="/Admin/SiteSettings/UpdateLogo" method="post" class="m-0">
+                    <input type="hidden" name="resetDefault" value="true" />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                            onclick="return confirm('Khôi phục Logo & Tên thương hiệu về mặc định?');">
+                        🔄 Khôi phục mặc định
+                    </button>
+                </form>
+            </div>
+
+            <form action="/Admin/SiteSettings/UpdateLogo" method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Tên thương hiệu</label>
+                    <input type="text" name="brandName" value="@currentBrandName" class="form-control form-control-sm" placeholder="Đặc sản Huế" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">URL ảnh Logo trực tuyến</label>
+                    <input type="url" name="brandLogoUrl" value="@currentBrandLogo" class="form-control form-control-sm" placeholder="https://..." />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Hoặc tải tệp Logo (Supabase Storage)</label>
+                    <input type="file" name="logoFile" accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold text-dark w-100 rounded-pill">
+                        💾 Lưu Logo
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- 4 THẺ THỐNG KÊ KPI BANNER (MÀU ĐẬM, BO GÓC 12px, ĐỔ BÓNG NHẸ) -->
     <div class="row g-3 mb-4">
         <!-- THẺ 1: TỔNG SỐ BANNER (TÍM / XANH DƯƠNG) -->

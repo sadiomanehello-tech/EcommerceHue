@@ -20,6 +20,12 @@ public sealed class HomeIndexViewModel
     /// <summary>Số lượng sản phẩm theo từng danh mục (Key: CategoryId, Value: Count)</summary>
     public Dictionary<int, int> CategoryProductCounts { get; set; } = [];
 
+    /// <summary>Ảnh đại diện cho từng danh mục (ưu tiên Category.ImageUrl, fallback ảnh sản phẩm đầu tiên)</summary>
+    public Dictionary<int, string> CategoryImages { get; set; } = [];
+
+    /// <summary>Ảnh đại diện cho mục Tất cả đặc sản (lấy từ Banner đầu tiên đang hoạt động)</summary>
+    public string AllProductsImageUrl { get; set; } = "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=600&h=600&fit=crop&q=80";
+
     /// <summary>Từ khóa tìm kiếm hiện tại</summary>
     public string? SearchString { get; set; }
 

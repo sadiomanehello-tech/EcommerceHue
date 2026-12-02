@@ -26,7 +26,9 @@ namespace EcommerceHue.Controllers
         IEmailService emailService,
         ILogger<AdminController> logger,
         IOrderExpirationService orderExpirationService,
-        TelegramService telegramService) : Controller
+        TelegramService telegramService,
+        IConfiguration configuration,
+        IHttpClientFactory httpClientFactory) : Controller
     {
         private readonly EcommerceContext _context = context;
         private readonly DatabaseBackupService _backupService = backupService;
@@ -34,6 +36,8 @@ namespace EcommerceHue.Controllers
         private readonly ILogger<AdminController> _logger = logger;
         private readonly IOrderExpirationService _orderExpirationService = orderExpirationService;
         private readonly TelegramService _telegramService = telegramService;
+        private readonly IConfiguration _configuration = configuration;
+        private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
 
         // Cờ lưu vết thời điểm gửi cảnh báo sản phẩm cận date gần nhất (chỉ gửi tối đa 1 lần mỗi 6 tiếng)
         private static DateTime? _lastExpiryAlertTime;
@@ -1500,6 +1504,11 @@ namespace EcommerceHue.Controllers
                     .ThenBy(b => b.Id)
                     .ToListAsync();
 
+                var settings = await _context.SiteSettings.AsNoTracking().ToListAsync();
+                ViewBag.BrandLogoUrl = settings.FirstOrDefault(s => s.Key == "BrandLogoUrl")?.Value ?? "";
+                ViewBag.BrandName = settings.FirstOrDefault(s => s.Key == "BrandName")?.Value;
+                if (string.IsNullOrWhiteSpace(ViewBag.BrandName)) ViewBag.BrandName = "Đặc sản Huế";
+
                 return View("~/Views/Admin/Banners.cshtml", banners);
             }
             catch (Exception ex)
@@ -2022,6 +2031,223 @@ namespace EcommerceHue.Controllers
             {
                 _logger.LogError(ex, "[Admin-Blog] Lỗi khi xóa bài viết #{Id}: {Message}", id, ex.Message);
                 return Json(new { success = false, message = "Lỗi khi xóa bài viết: " + ex.Message });
+            }
+        }
+
+        // =====================================================================
+        // CÀI ĐẶT LOGO THƯƠNG HIỆU ĐỘNG (SITE SETTINGS)
+        // =====================================================================
+
+        /// <summary>
+        /// Cập nhật hoặc khôi phục mặc định Logo & Tên thương hiệu (lưu SQLite + sao lưu Supabase Storage)
+        /// </summary>
+        [HttpPost("/Admin/SiteSettings/UpdateLogo")]
+        public async Task<IActionResult> UpdateBrandLogo(string? brandName, string? brandLogoUrl, IFormFile? logoFile, bool resetDefault = false)
+        {
+            if (!IsAdminAuthorized()) return DenyOrLogin();
+
+            try
+            {
+                var nameSetting = await _context.SiteSettings.FirstOrDefaultAsync(s => s.Key == "BrandName");
+                if (nameSetting == null)
+                {
+                    nameSetting = new SiteSetting { Key = "BrandName", Value = "Đặc sản Huế", UpdatedAt = DateTime.UtcNow };
+                    await _context.SiteSettings.AddAsync(nameSetting);
+                }
+
+                var logoSetting = await _context.SiteSettings.FirstOrDefaultAsync(s => s.Key == "BrandLogoUrl");
+                if (logoSetting == null)
+                {
+                    logoSetting = new SiteSetting { Key = "BrandLogoUrl", Value = "", UpdatedAt = DateTime.UtcNow };
+                    await _context.SiteSettings.AddAsync(logoSetting);
+                }
+
+                if (resetDefault)
+                {
+                    nameSetting.Value = "Đặc sản Huế";
+                    logoSetting.Value = "";
+                    nameSetting.UpdatedAt = DateTime.UtcNow;
+                    logoSetting.UpdatedAt = DateTime.UtcNow;
+
+                    await _context.SaveChangesAsync();
+                    await _backupService.UploadDatabaseAsync();
+                    TempData["AdminSuccess"] = "Đã khôi phục Logo & Tên thương hiệu về mặc định!";
+                    return RedirectToAction(nameof(Banners));
+                }
+
+                if (!string.IsNullOrWhiteSpace(brandName))
+                {
+                    nameSetting.Value = brandName.Trim();
+                    nameSetting.UpdatedAt = DateTime.UtcNow;
+                }
+
+                if (logoFile != null && logoFile.Length > 0)
+                {
+                    var uploadedUrl = await _backupService.UploadPublicImageAsync(logoFile);
+                    if (!string.IsNullOrWhiteSpace(uploadedUrl))
+                    {
+                        logoSetting.Value = uploadedUrl;
+                        logoSetting.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+                else if (brandLogoUrl != null)
+                {
+                    var trimmed = brandLogoUrl.Trim();
+                    if (trimmed.StartsWith("blob:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TempData["AdminError"] = "⚠️ Đường dẫn ảnh 'blob:' là liên kết tạm. Vui lòng chọn tệp ảnh Logo từ máy tính để tải lên!";
+                        return RedirectToAction(nameof(Banners));
+                    }
+                    logoSetting.Value = string.IsNullOrEmpty(trimmed) ? "" : (NormalizeImageUrl(trimmed) ?? trimmed);
+                    logoSetting.UpdatedAt = DateTime.UtcNow;
+                }
+
+                await _context.SaveChangesAsync();
+                await _backupService.UploadDatabaseAsync();
+                TempData["AdminSuccess"] = "Đã cập nhật Logo Thương hiệu và đồng bộ lên Supabase Storage thành công!";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Admin-SiteSetting] Lỗi cập nhật Logo thương hiệu: {Message}", ex.Message);
+                TempData["AdminError"] = "Lỗi khi cập nhật Logo thương hiệu: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Banners));
+        }
+
+        // =====================================================================
+        // ĐĂNG BÀI BLOG LÊN FANPAGE FACEBOOK (META GRAPH API v21.0)
+        // =====================================================================
+
+        /// <summary>
+        /// Tự động soạn bài đăng và phát hành lên Fanpage Facebook qua Meta Graph API để kéo truy cập về Website.
+        /// </summary>
+        [HttpPost("/Admin/Blogs/PublishToFacebook")]
+        public async Task<IActionResult> PublishBlogToFacebook(int id)
+        {
+            if (!IsAdminAuthorized()) return StatusCode(403);
+
+            try
+            {
+                var post = await _context.BlogPosts.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id);
+                if (post == null)
+                {
+                    return Json(new { success = false, message = "Không tìm thấy bài viết cần đăng lên Fanpage." });
+                }
+
+                var pageId = (_configuration["Facebook:PageId"]
+                           ?? _configuration["FacebookPageId"]
+                           ?? Environment.GetEnvironmentVariable("Facebook__PageId")
+                           ?? Environment.GetEnvironmentVariable("FacebookPageId")
+                           ?? _configuration["Messenger:PageId"]
+                           ?? "1524556087396978").Trim();
+
+                var accessToken = (_configuration["Facebook:PageAccessToken"]
+                                ?? _configuration["FacebookPageAccessToken"]
+                                ?? Environment.GetEnvironmentVariable("Facebook__PageAccessToken")
+                                ?? Environment.GetEnvironmentVariable("FacebookPageAccessToken")
+                                ?? _configuration["Messenger:PageAccessToken"]
+                                ?? _configuration["Messenger__PageAccessToken"]
+                                ?? Environment.GetEnvironmentVariable("Messenger__PageAccessToken")
+                                ?? Environment.GetEnvironmentVariable("Messenger:PageAccessToken")
+                                ?? "").Trim();
+
+                if (string.IsNullOrWhiteSpace(accessToken))
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = "Chưa cấu hình FacebookPageAccessToken (hoặc Messenger__PageAccessToken) trong hệ thống/biến môi trường."
+                    });
+                }
+
+                var articleUrl = $"https://ecommercehue.onrender.com/Blog/Detail/{post.Slug}";
+                var cleanContent = (post.Content ?? string.Empty).Replace("\r\n", " ").Replace("\n", " ").Trim();
+                var excerpt = cleanContent.Length > 220 ? cleanContent[..220].Trim() + "..." : cleanContent;
+
+                var messageBuilder = new System.Text.StringBuilder();
+                messageBuilder.AppendLine($"🏮 {post.Title.ToUpperInvariant()}");
+                messageBuilder.AppendLine();
+                if (!string.IsNullOrWhiteSpace(post.Summary))
+                {
+                    messageBuilder.AppendLine($"✨ {post.Summary.Trim()}");
+                    messageBuilder.AppendLine();
+                }
+                if (!string.IsNullOrWhiteSpace(excerpt))
+                {
+                    messageBuilder.AppendLine(excerpt);
+                    messageBuilder.AppendLine();
+                }
+                messageBuilder.AppendLine($"👉 Đọc bài viết chi tiết & chọn mua đặc sản Cố Đô chuẩn vị tại: {articleUrl}");
+                messageBuilder.AppendLine();
+                messageBuilder.Append("#DacSanHue #EcommerceHue #AmThucCoDo #QuaBieuHue");
+
+                var endpoint = $"https://graph.facebook.com/v21.0/{pageId}/feed";
+                var client = _httpClientFactory.CreateClient();
+
+                using var formContent = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["message"] = messageBuilder.ToString(),
+                    ["link"] = articleUrl,
+                    ["access_token"] = accessToken
+                });
+
+                var response = await client.PostAsync(endpoint, formContent);
+                var body = await response.Content.ReadAsStringAsync();
+
+                if (response.IsSuccessStatusCode)
+                {
+                    string? fbPostId = null;
+                    try
+                    {
+                        using var doc = System.Text.Json.JsonDocument.Parse(body);
+                        if (doc.RootElement.TryGetProperty("id", out var idProp))
+                        {
+                            fbPostId = idProp.GetString();
+                        }
+                    }
+                    catch { }
+
+                    var fbPostUrl = !string.IsNullOrWhiteSpace(fbPostId)
+                        ? $"https://www.facebook.com/{fbPostId}"
+                        : "https://www.facebook.com/profile.php?id=61596753042656";
+
+                    _logger.LogInformation("[Facebook-Publish] Đã đăng bài Blog #{BlogId} lên Fanpage {PageId}: {FbPostId}",
+                        post.Id, pageId, fbPostId);
+
+                    return Json(new
+                    {
+                        success = true,
+                        postUrl = fbPostUrl,
+                        message = $"Đã đăng bài '{post.Title}' lên Fanpage Facebook thành công!"
+                    });
+                }
+
+                // Phân tích lỗi chi tiết từ Meta Graph API
+                var metaError = body;
+                try
+                {
+                    using var errDoc = System.Text.Json.JsonDocument.Parse(body);
+                    if (errDoc.RootElement.TryGetProperty("error", out var errObj))
+                    {
+                        var errMsg = errObj.TryGetProperty("message", out var m) ? m.GetString() : body;
+                        var errCode = errObj.TryGetProperty("code", out var c) ? c.ToString() : "";
+                        metaError = !string.IsNullOrEmpty(errCode) ? $"(Mã lỗi Meta {errCode}) {errMsg}" : (errMsg ?? body);
+                    }
+                }
+                catch { }
+
+                _logger.LogWarning("[Facebook-Publish] Lỗi Meta Graph API ({Status}): {Error}", response.StatusCode, metaError);
+                return Json(new
+                {
+                    success = false,
+                    message = $"Meta Graph API từ chối đăng bài: {metaError}. (Vui lòng kiểm tra Token có quyền pages_manage_posts & pages_read_engagement chưa)."
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Facebook-Publish] Ngoại lệ khi đăng bài Blog #{Id} lên Fanpage: {Message}", id, ex.Message);
+                return Json(new { success = false, message = "Lỗi kết nối tới Meta Graph API: " + ex.Message });
             }
         }
     }
