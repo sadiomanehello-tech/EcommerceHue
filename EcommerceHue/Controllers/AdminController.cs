@@ -84,6 +84,7 @@ namespace EcommerceHue.Controllers
         /// Danh sách mã giảm giá, thống kê lượt dùng và gửi email chiến dịch
         /// </summary>
         [HttpGet("/Admin/Coupons")]
+        [HttpGet("/Admin/Vouchers")]
         public async Task<IActionResult> Coupons()
         {
             if (!IsAdminAuthorized()) return DenyOrLogin();

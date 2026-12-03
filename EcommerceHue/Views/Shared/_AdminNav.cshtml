@@ -4,7 +4,7 @@
     bool isProducts = path.StartsWith("/admin/products");
     bool isBanners = path.StartsWith("/admin/banners");
     bool isBlogs = path.StartsWith("/admin/blogs");
-    bool isCoupons = path.StartsWith("/admin/coupons");
+    bool isCoupons = path.StartsWith("/admin/coupons") || path.StartsWith("/admin/vouchers");
 
     bool isSalesGroup = isOrders || isProducts;
     bool isContentGroup = isBanners || isBlogs;

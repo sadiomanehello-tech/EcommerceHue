@@ -108,64 +108,47 @@
                                    aria-expanded="false" id="nav-user-menu">
                                     👤 <span class="hue-username">@(User.FindFirst("FullName")?.Value ?? User.Identity.Name)</span>
                                 </a>
-                                <ul class="dropdown-menu dropdown-menu-end hue-dropdown shadow-sm border-0">
+                                <ul class="dropdown-menu dropdown-menu-end hue-dropdown shadow-sm border-0" style="z-index: 1050;">
                                     <li>
                                         <span class="dropdown-item-text small text-muted">
                                             Xin chào, <strong>@(User.FindFirst("FullName")?.Value ?? User.Identity.Name)</strong>
                                         </span>
                                     </li>
-                                    <li><hr class="dropdown-divider m-1" /></li>
-                                    <li>
-                                        <a class="dropdown-item" asp-controller="Cart" asp-action="Checkout">
-                                            🛒 Tiếp tục thanh toán
-                                        </a>
-                                    </li>
                                     @if (User.IsInRole("Admin"))
                                     {
                                         <li><hr class="dropdown-divider m-1" /></li>
-                                        <li><h6 class="dropdown-header small text-uppercase text-muted fw-bold">📦 Bán hàng &amp; Kho vận</h6></li>
                                         <li>
                                             <a class="dropdown-item fw-semibold text-primary" href="/Admin/Orders">
-                                                📋 Quản lý Đơn hàng
+                                                📦 Bán hàng &amp; Kho vận
                                             </a>
                                         </li>
-                                        <li>
-                                            <a class="dropdown-item fw-semibold text-success" href="/Admin/Products">
-                                                🏪 Kho hàng &amp; Danh mục
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Shipper/Scan" target="_blank" rel="noopener noreferrer">
-                                                🚚 Cổng Giao nhận (Shipper)
-                                            </a>
-                                        </li>
-                                        <li><hr class="dropdown-divider m-1" /></li>
-                                        <li><h6 class="dropdown-header small text-uppercase text-muted fw-bold">🎨 Nội dung &amp; Thương hiệu</h6></li>
                                         <li>
                                             <a class="dropdown-item fw-semibold text-dark" href="/Admin/Banners">
-                                                🖼️ Banner &amp; Logo Thương hiệu
+                                                🎨 Nội dung &amp; Thương hiệu
                                             </a>
                                         </li>
                                         <li>
-                                            <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Admin/Blogs">
-                                                📰 Quản lý Blog &amp; Fanpage
-                                            </a>
-                                        </li>
-                                        <li><hr class="dropdown-divider m-1" /></li>
-                                        <li><h6 class="dropdown-header small text-uppercase text-muted fw-bold">🎁 Khuyến mãi &amp; Tiếp thị</h6></li>
-                                        <li>
-                                            <a class="dropdown-item fw-semibold" style="color: #6f42c1;" href="/Admin/Coupons">
-                                                🎟️ Mã giảm giá &amp; Email Brevo
+                                            <a class="dropdown-item fw-semibold" style="color: #6f42c1;" href="/Admin/Vouchers">
+                                                🎁 Khuyến mãi &amp; Tiếp thị
                                             </a>
                                         </li>
                                     }
-                                    else if (User.IsInRole("Shipper"))
+                                    else
                                     {
+                                        <li><hr class="dropdown-divider m-1" /></li>
                                         <li>
-                                            <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Shipper/Scan" target="_blank" rel="noopener noreferrer">
-                                                🚚 Cổng Giao nhận (Shipper)
+                                            <a class="dropdown-item" asp-controller="Cart" asp-action="Checkout">
+                                                🛒 Tiếp tục thanh toán
                                             </a>
                                         </li>
+                                        @if (User.IsInRole("Shipper"))
+                                        {
+                                            <li>
+                                                <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Shipper/Scan" target="_blank" rel="noopener noreferrer">
+                                                    🚚 Cổng Giao nhận (Shipper)
+                                                </a>
+                                            </li>
+                                        }
                                     }
                                     <li><hr class="dropdown-divider m-1" /></li>
                                     <li>
