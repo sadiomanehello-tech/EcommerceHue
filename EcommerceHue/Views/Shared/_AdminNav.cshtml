@@ -1,0 +1,115 @@
+@{
+    var path = (Context.Request.Path.Value ?? string.Empty).ToLowerInvariant();
+    bool isOrders = path.StartsWith("/admin/orders");
+    bool isProducts = path.StartsWith("/admin/products");
+    bool isBanners = path.StartsWith("/admin/banners");
+    bool isBlogs = path.StartsWith("/admin/blogs");
+    bool isCoupons = path.StartsWith("/admin/coupons");
+
+    bool isSalesGroup = isOrders || isProducts;
+    bool isContentGroup = isBanners || isBlogs;
+    bool isMarketingGroup = isCoupons;
+}
+
+<nav class="hue-admin-navbar bg-white border rounded-4 shadow-xs px-3 py-2 mb-4" aria-label="Điều hướng Quản trị Admin">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <!-- 3 TRỤ CỘT NGHIỆP VỤ -->
+        <div class="d-flex flex-wrap align-items-center gap-2">
+
+            <!-- NHÓM 1: BÁN HÀNG & KHO VẬN -->
+            <div class="dropdown hue-admin-dropdown">
+                <button class="btn btn-sm dropdown-toggle fw-semibold rounded-pill px-3 py-2 @(isSalesGroup ? "btn-dark text-warning shadow-xs" : "btn-light border text-dark")"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    📦 Bán hàng &amp; Kho vận
+                </button>
+                <ul class="dropdown-menu shadow border-0 rounded-4 p-2 hue-admin-dropdown-menu">
+                    <li>
+                        <a class="dropdown-item rounded-3 py-2 @(isOrders ? "active" : "")" href="/Admin/Orders">
+                            <div class="fw-bold small">📋 Quản lý Đơn hàng</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">Điều phối đơn, đối soát VietQR &amp; xuất vận đơn</div>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item rounded-3 py-2 @(isProducts ? "active" : "")" href="/Admin/Products">
+                            <div class="fw-bold small">🏪 Kho hàng &amp; Danh mục</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">Tồn kho, hạn sử dụng, thương hiệu &amp; danh mục động</div>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item rounded-3 py-2" href="/Shipper/Scan" target="_blank" rel="noopener noreferrer">
+                            <div class="fw-bold small">🚚 Cổng Giao nhận (Shipper) ↗</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">Quét mã vạch xác nhận lấy và giao hàng</div>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- NHÓM 2: NỘI DUNG & THƯƠNG HIỆU -->
+            <div class="dropdown hue-admin-dropdown">
+                <button class="btn btn-sm dropdown-toggle fw-semibold rounded-pill px-3 py-2 @(isContentGroup ? "btn-dark text-warning shadow-xs" : "btn-light border text-dark")"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    🎨 Nội dung &amp; Thương hiệu
+                </button>
+                <ul class="dropdown-menu shadow border-0 rounded-4 p-2 hue-admin-dropdown-menu">
+                    <li>
+                        <a class="dropdown-item rounded-3 py-2 @(isBanners ? "active" : "")" href="/Admin/Banners">
+                            <div class="fw-bold small">🖼️ Banner &amp; Logo Thương hiệu</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">Biểu ngữ lễ hội động &amp; nhận diện thương hiệu</div>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item rounded-3 py-2 @(isBlogs ? "active" : "")" href="/Admin/Blogs">
+                            <div class="fw-bold small">📰 Quản lý Blog &amp; Fanpage</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">Soạn bài chuẩn SEO &amp; tự động đăng Facebook</div>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- NHÓM 3: KHUYẾN MÃI & TIẾP THỊ -->
+            <div class="dropdown hue-admin-dropdown">
+                <button class="btn btn-sm dropdown-toggle fw-semibold rounded-pill px-3 py-2 @(isMarketingGroup ? "btn-dark text-warning shadow-xs" : "btn-light border text-dark")"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    🎁 Khuyến mãi &amp; Tiếp thị
+                </button>
+                <ul class="dropdown-menu shadow border-0 rounded-4 p-2 hue-admin-dropdown-menu">
+                    <li>
+                        <a class="dropdown-item rounded-3 py-2 @(isCoupons ? "active" : "")" href="/Admin/Coupons">
+                            <div class="fw-bold small">🎟️ Mã giảm giá &amp; Email Brevo</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">Smart Voucher đa điều kiện &amp; gửi tin ưu đãi</div>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+        </div>
+
+        <!-- NÚT NHANH BÊN PHẢI -->
+        <div>
+            <a href="/Home/Index" class="btn btn-sm btn-outline-warning text-dark fw-bold rounded-pill px-3 py-2">
+                🏠 Xem trang bán hàng
+            </a>
+        </div>
+    </div>
+</nav>
+
+<style>
+    .hue-admin-dropdown-menu {
+        min-width: 310px;
+    }
+    .hue-admin-dropdown-menu .dropdown-item.active,
+    .hue-admin-dropdown-menu .dropdown-item:active {
+        background-color: #fff3cd;
+        color: #212529;
+    }
+    .hue-admin-dropdown-menu .dropdown-item:hover {
+        background-color: #f8fafc;
+        color: #212529;
+    }
+    @@media (min-width: 992px) {
+        .hue-admin-dropdown:hover > .dropdown-menu {
+            display: block;
+            margin-top: 0;
+        }
+    }
+</style>

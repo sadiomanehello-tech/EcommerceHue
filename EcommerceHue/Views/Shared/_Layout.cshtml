@@ -122,32 +122,48 @@
                                     </li>
                                     @if (User.IsInRole("Admin"))
                                     {
+                                        <li><hr class="dropdown-divider m-1" /></li>
+                                        <li><h6 class="dropdown-header small text-uppercase text-muted fw-bold">📦 Bán hàng &amp; Kho vận</h6></li>
                                         <li>
                                             <a class="dropdown-item fw-semibold text-primary" href="/Admin/Orders">
-                                                📋 Quản lý đơn hàng (Admin)
+                                                📋 Quản lý Đơn hàng
                                             </a>
                                         </li>
                                         <li>
                                             <a class="dropdown-item fw-semibold text-success" href="/Admin/Products">
-                                                📦 Quản lý sản phẩm & Tồn kho
+                                                🏪 Kho hàng &amp; Danh mục
                                             </a>
                                         </li>
                                         <li>
-                                            <a class="dropdown-item fw-semibold" style="color: #6f42c1;" href="/Admin/Coupons">
-                                                🎟️ Quản lý Voucher & Email Marketing
+                                            <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Shipper/Scan" target="_blank" rel="noopener noreferrer">
+                                                🚚 Cổng Giao nhận (Shipper)
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider m-1" /></li>
+                                        <li><h6 class="dropdown-header small text-uppercase text-muted fw-bold">🎨 Nội dung &amp; Thương hiệu</h6></li>
+                                        <li>
+                                            <a class="dropdown-item fw-semibold text-dark" href="/Admin/Banners">
+                                                🖼️ Banner &amp; Logo Thương hiệu
                                             </a>
                                         </li>
                                         <li>
                                             <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Admin/Blogs">
-                                                📰 Quản lý Blog & Cẩm nang
+                                                📰 Quản lý Blog &amp; Fanpage
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider m-1" /></li>
+                                        <li><h6 class="dropdown-header small text-uppercase text-muted fw-bold">🎁 Khuyến mãi &amp; Tiếp thị</h6></li>
+                                        <li>
+                                            <a class="dropdown-item fw-semibold" style="color: #6f42c1;" href="/Admin/Coupons">
+                                                🎟️ Mã giảm giá &amp; Email Brevo
                                             </a>
                                         </li>
                                     }
-                                    @if (User.IsInRole("Admin") || User.IsInRole("Shipper"))
+                                    else if (User.IsInRole("Shipper"))
                                     {
                                         <li>
-                                            <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Shipper/Scan" target="_blank">
-                                                🛵 App Shipper Quét Mã
+                                            <a class="dropdown-item fw-semibold text-warning-emphasis" href="/Shipper/Scan" target="_blank" rel="noopener noreferrer">
+                                                🚚 Cổng Giao nhận (Shipper)
                                             </a>
                                         </li>
                                     }

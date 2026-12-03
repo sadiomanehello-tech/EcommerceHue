@@ -12,7 +12,10 @@
 }
 
 <div class="container-fluid py-4 px-md-5">
-    <!-- TIÊU ĐỀ TRANG & CỤM NÚT ĐIỀU HƯỚNG GỌN GÀNG ĐỒNG BỘ -->
+    <!-- THANH ĐIỀU HƯỚNG ADMIN PHÂN NHÓM 3 TRỤ CỘT -->
+    <partial name="_AdminNav" />
+
+    <!-- TIÊU ĐỀ TRANG & NÚT THAO TÁC RIÊNG -->
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <h3 class="fw-bold text-dark mb-1" style="font-size: 1.5rem; font-weight: 800; color: #2c1810 !important;">
@@ -26,21 +29,6 @@
         <div class="d-flex align-items-center gap-1 flex-wrap">
             <a href="/Admin/SendDailyReportNow" class="btn btn-sm fw-bold text-white shadow-xs" style="background-color: #0d9488; border-color: #0d9488;" title="Gửi ngay báo cáo doanh thu hôm nay về Telegram Bot">
                 📊 Gửi Báo Cáo Telegram
-            </a>
-            <a href="/Admin/Products" class="btn btn-outline-secondary btn-sm shadow-xs">
-                📦 Kho hàng
-            </a>
-            <a href="/Admin/Coupons" class="btn btn-outline-secondary btn-sm shadow-xs">
-                🎟️ Voucher &amp; Marketing
-            </a>
-            <a href="/Admin/Banners" class="btn btn-outline-secondary btn-sm shadow-xs">
-                🖼️ Quản lý Banner
-            </a>
-            <a href="/Admin/Blogs" class="btn btn-outline-secondary btn-sm shadow-xs">
-                📰 Quản lý Blog
-            </a>
-            <a href="/Shipper/Scan" target="_blank" class="btn btn-outline-secondary btn-sm shadow-xs">
-                🚚 App Shipper
             </a>
             <button class="btn btn-outline-secondary btn-sm shadow-xs" onclick="window.location.reload();">
                 🔄 Làm mới
