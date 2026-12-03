@@ -2185,15 +2185,31 @@ namespace EcommerceHue.Controllers
                 messageBuilder.AppendLine();
                 messageBuilder.Append("#DacSanHue #EcommerceHue #AmThucCoDo #QuaBieuHue");
 
-                var endpoint = $"https://graph.facebook.com/v21.0/{pageId}/feed";
-                var client = _httpClientFactory.CreateClient();
+                var coverUrl = (post.CoverImageUrl ?? string.Empty).Trim();
+                bool hasPublicCoverUrl = !string.IsNullOrWhiteSpace(coverUrl)
+                    && (coverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                     || coverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
 
-                using var formContent = new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["message"] = messageBuilder.ToString(),
-                    ["link"] = articleUrl,
-                    ["access_token"] = accessToken
-                });
+                var endpoint = hasPublicCoverUrl
+                    ? $"https://graph.facebook.com/v21.0/{pageId}/photos"
+                    : $"https://graph.facebook.com/v21.0/{pageId}/feed";
+
+                var payload = hasPublicCoverUrl
+                    ? new Dictionary<string, string>
+                    {
+                        ["url"] = coverUrl,
+                        ["caption"] = messageBuilder.ToString(),
+                        ["access_token"] = accessToken
+                    }
+                    : new Dictionary<string, string>
+                    {
+                        ["message"] = messageBuilder.ToString(),
+                        ["link"] = articleUrl,
+                        ["access_token"] = accessToken
+                    };
+
+                var client = _httpClientFactory.CreateClient();
+                using var formContent = new FormUrlEncodedContent(payload);
 
                 var response = await client.PostAsync(endpoint, formContent);
                 var body = await response.Content.ReadAsStringAsync();
@@ -2204,7 +2220,11 @@ namespace EcommerceHue.Controllers
                     try
                     {
                         using var doc = System.Text.Json.JsonDocument.Parse(body);
-                        if (doc.RootElement.TryGetProperty("id", out var idProp))
+                        if (doc.RootElement.TryGetProperty("post_id", out var postIdProp))
+                        {
+                            fbPostId = postIdProp.GetString();
+                        }
+                        else if (doc.RootElement.TryGetProperty("id", out var idProp))
                         {
                             fbPostId = idProp.GetString();
                         }
