@@ -196,8 +196,8 @@ public class AiAssistantService
 
             var jsonContent = JsonSerializer.Serialize(requestPayload);
 
-            // 6. Danh sách Model theo thứ tự ưu tiên: gemini-3.5-flash-lite -> gemini-2.5-flash-lite -> gemini-2.0-flash
-            var modelList = new[] { "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash" };
+            // 6. Danh sách Model theo thứ tự ưu tiên chuẩn Google AI Studio (gemini-2.5-flash đứng đầu)
+            var modelList = new[] { "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash" };
 
             var client = _httpClientFactory.CreateClient("GeminiApiClient");
             client.Timeout = TimeSpan.FromSeconds(15);
@@ -237,14 +237,14 @@ public class AiAssistantService
                     {
                         // In rõ ràng ra Console và Logger để tiện theo dõi trên Render Logs
                         var errBody = await response.Content.ReadAsStringAsync();
-                        Console.WriteLine($"=== [GEMINI API ERROR] Model: {modelName} | Status: {response.StatusCode} | Detail: {errBody}");
+                        Console.WriteLine($"[Gemini Error] {response.StatusCode}: {errBody}");
                         _logger.LogWarning("[AiAssistant] Model {Model} trả về HTTP {Status}: {Error}. Chuyển sang model dự phòng tiếp theo...",
                             modelName, response.StatusCode, errBody);
                     }
                 }
                 catch (Exception modelEx)
                 {
-                    Console.WriteLine($"=== [GEMINI API EXCEPTION] Model: {modelName} | Message: {modelEx.Message}");
+                    Console.WriteLine($"[Gemini Error] Exception ({modelName}): {modelEx.Message}");
                     _logger.LogWarning(modelEx, "[AiAssistant] Ngoại lệ khi gọi model {Model}: {Message}", modelName, modelEx.Message);
                 }
             }
