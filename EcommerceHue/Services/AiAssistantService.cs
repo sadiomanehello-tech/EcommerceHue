@@ -57,20 +57,30 @@ public class AiAssistantService
         }
 
         // =====================================================================
-        // PHẦN B: TƯ VẤN THÔNG MINH QUA GEMINI API DỰA TRÊN DỮ LIỆU THỰC TẾ
+        // PHẦN B: TƯ VẤN THÔNG MINH QUA GROQ API (LLAMA 3.3 70B) DỰA TRÊN DỮ LIỆU THỰC TẾ
         // =====================================================================
         try
         {
-            var apiKey = (_configuration["Gemini:ApiKey"] 
-                       ?? _configuration["Gemini__ApiKey"] 
-                       ?? Environment.GetEnvironmentVariable("Gemini__ApiKey") 
-                       ?? Environment.GetEnvironmentVariable("Gemini:ApiKey") 
+            var apiKey = (_configuration["Groq:ApiKey"]
+                       ?? _configuration["Groq__ApiKey"]
+                       ?? Environment.GetEnvironmentVariable("Groq__ApiKey")
+                       ?? Environment.GetEnvironmentVariable("Groq:ApiKey")
                        ?? "").Trim();
 
-            // Nếu chưa cấu hình Gemini API Key -> fallback về FAQ thông minh
+            // Dự phòng đọc từ Gemini__ApiKey nếu người dùng dán khóa gsk_... vào biến cũ
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                _logger.LogWarning("[AiAssistant] Chưa cấu hình Gemini API Key. Sử dụng bộ phản hồi FAQ nội bộ.");
+                apiKey = (_configuration["Gemini:ApiKey"]
+                       ?? _configuration["Gemini__ApiKey"]
+                       ?? Environment.GetEnvironmentVariable("Gemini__ApiKey")
+                       ?? Environment.GetEnvironmentVariable("Gemini:ApiKey")
+                       ?? "").Trim();
+            }
+
+            // Nếu chưa cấu hình Groq API Key -> fallback về FAQ thông minh
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                _logger.LogWarning("[AiAssistant] Chưa cấu hình Groq API Key. Sử dụng bộ phản hồi FAQ nội bộ.");
                 return await GenerateFallbackReplyAsync(trimmedMessage);
             }
 
@@ -147,10 +157,17 @@ public class AiAssistantService
                 "6. Trả lời súc tích, định dạng gạch đầu dòng rõ ràng, tránh dong dài quá 250 từ.\n" +
                 "7. Hotline hỗ trợ CSKH: 0901 234 567.";
 
-            // 5. Chuẩn bị danh sách lượt hội thoại (Multi-turn Chat Contents)
-            var contentsList = new List<object>();
+            // 5. Chuẩn bị danh sách tin nhắn theo chuẩn OpenAI Chat Completions (Groq API)
+            var messagesList = new List<object>
+            {
+                new
+                {
+                    role = "system",
+                    content = $"{systemInstruction}\n\n{sbContext}"
+                }
+            };
 
-            // Nếu có lịch sử hội thoại trước đó, đưa vào mảng contents (lấy tối đa 8 lượt gần nhất)
+            // Nếu có lịch sử hội thoại trước đó, đưa vào mảng messages (lấy tối đa 8 lượt gần nhất)
             if (history != null && history.Any())
             {
                 foreach (var item in history.TakeLast(8))
@@ -159,103 +176,75 @@ public class AiAssistantService
 
                     var role = string.Equals(item.Role, "model", StringComparison.OrdinalIgnoreCase) ||
                                string.Equals(item.Role, "assistant", StringComparison.OrdinalIgnoreCase)
-                               ? "model" : "user";
+                               ? "assistant" : "user";
 
-                    contentsList.Add(new
+                    messagesList.Add(new
                     {
                         role = role,
-                        parts = new[] { new { text = item.Text } }
+                        content = item.Text
                     });
                 }
             }
 
             // Lượt tin nhắn hiện tại của khách
-            contentsList.Add(new
+            messagesList.Add(new
             {
                 role = "user",
-                parts = new[] { new { text = trimmedMessage } }
+                content = trimmedMessage
             });
 
-            // Cấu trúc Payload chuẩn Gemini API v1beta
+            // Payload JSON gửi tới Groq Chat Completions API
             var requestPayload = new
             {
-                system_instruction = new
-                {
-                    parts = new[]
-                    {
-                        new { text = $"{systemInstruction}\n\n{sbContext}" }
-                    }
-                },
-                contents = contentsList,
-                generationConfig = new
-                {
-                    temperature = 0.7,
-                    maxOutputTokens = 1000
-                }
+                model = "llama-3.3-70b-versatile",
+                messages = messagesList,
+                temperature = 0.7,
+                max_tokens = 1000
             };
 
             var jsonContent = JsonSerializer.Serialize(requestPayload);
 
-            // 6. Danh sách Model theo thứ tự ưu tiên chuẩn Google AI Studio (gemini-2.5-flash đứng đầu)
-            var modelList = new[] { "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash" };
+            // 6. Gửi POST tới endpoint chuẩn của Groq
+            const string endpoint = "https://api.groq.com/openai/v1/chat/completions";
+            var client = _httpClientFactory.CreateClient("GroqApiClient");
+            client.Timeout = TimeSpan.FromSeconds(20);
 
-            var client = _httpClientFactory.CreateClient("GeminiApiClient");
-            client.Timeout = TimeSpan.FromSeconds(15);
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            httpRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+            httpRequest.Content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
-            foreach (var modelName in modelList)
+            var response = await client.SendAsync(httpRequest);
+
+            if (response.IsSuccessStatusCode)
             {
-                try
+                var responseBody = await response.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(responseBody);
+                if (doc.RootElement.TryGetProperty("choices", out var choices) &&
+                    choices.GetArrayLength() > 0 &&
+                    choices[0].TryGetProperty("message", out var messageObj) &&
+                    messageObj.TryGetProperty("content", out var contentProp))
                 {
-                    var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent";
-                    
-                    using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint);
-                    // Truyền khóa API qua HTTP Request Header chuẩn x-goog-api-key (không để lộ trên URL)
-                    httpRequest.Headers.Add("x-goog-api-key", apiKey);
-                    httpRequest.Content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-                    var response = await client.SendAsync(httpRequest);
-
-                    if (response.IsSuccessStatusCode)
+                    var groqText = contentProp.GetString();
+                    if (!string.IsNullOrWhiteSpace(groqText))
                     {
-                        var responseBody = await response.Content.ReadAsStringAsync();
-                        using var doc = JsonDocument.Parse(responseBody);
-                        if (doc.RootElement.TryGetProperty("candidates", out var candidates) &&
-                            candidates.GetArrayLength() > 0 &&
-                            candidates[0].TryGetProperty("content", out var content) &&
-                            content.TryGetProperty("parts", out var parts) &&
-                            parts.GetArrayLength() > 0 &&
-                            parts[0].TryGetProperty("text", out var textProp))
-                        {
-                            var geminiText = textProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(geminiText))
-                            {
-                                return geminiText.Trim();
-                            }
-                        }
+                        return groqText.Trim();
                     }
-                    else
-                    {
-                        // In rõ ràng ra Console và Logger để tiện theo dõi trên Render Logs
-                        var errBody = await response.Content.ReadAsStringAsync();
-                        Console.WriteLine($"[Gemini Error] {response.StatusCode}: {errBody}");
-                        _logger.LogWarning("[AiAssistant] Model {Model} trả về HTTP {Status}: {Error}. Chuyển sang model dự phòng tiếp theo...",
-                            modelName, response.StatusCode, errBody);
-                    }
-                }
-                catch (Exception modelEx)
-                {
-                    Console.WriteLine($"[Gemini Error] Exception ({modelName}): {modelEx.Message}");
-                    _logger.LogWarning(modelEx, "[AiAssistant] Ngoại lệ khi gọi model {Model}: {Message}", modelName, modelEx.Message);
                 }
             }
+            else
+            {
+                var errBody = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"[Groq Error] {response.StatusCode}: {errBody}");
+                _logger.LogWarning("[AiAssistant] Groq API trả về HTTP {Status}: {Error}. Kích hoạt Fallback FAQ.",
+                    response.StatusCode, errBody);
+            }
 
-            // Fallback nếu tất cả model Gemini đều không phản hồi
             return await GenerateFallbackReplyAsync(trimmedMessage);
         }
         catch (Exception ex)
         {
-            Console.WriteLine("=== [GEMINI API TOTAL EXCEPTION]: " + ex.Message);
-            _logger.LogError(ex, "[AiAssistant] Ngoại lệ tổng thể khi gọi Gemini API: {Message}. Kích hoạt Fallback FAQ.", ex.Message);
+            Console.WriteLine($"[Groq Error] Exception: {ex.Message}");
+            _logger.LogError(ex, "[AiAssistant] Ngoại lệ tổng thể khi gọi Groq API: {Message}. Kích hoạt Fallback FAQ.", ex.Message);
             return await GenerateFallbackReplyAsync(trimmedMessage);
         }
     }
