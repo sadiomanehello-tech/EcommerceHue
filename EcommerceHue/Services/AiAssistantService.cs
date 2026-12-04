@@ -21,6 +21,20 @@ public class AiAssistantService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<AiAssistantService> _logger;
 
+    // Bộ nhớ đệm lưu tên model Groq hợp lệ đang mở sẵn trên tài khoản
+    private static string? _cachedWorkingModel;
+    private static readonly object _modelCacheLock = new();
+
+    private static readonly string[] PreferredModelKeywords =
+    [
+        "llama-3.3",
+        "llama-3.1-8b-instant",
+        "qwen",
+        "gpt-oss",
+        "gemma",
+        "llama-3"
+    ];
+
     public AiAssistantService(
         IConfiguration configuration,
         EcommerceContext context,
@@ -193,50 +207,109 @@ public class AiAssistantService
                 content = trimmedMessage
             });
 
-            // Payload JSON gửi tới Groq Chat Completions API
-            var requestPayload = new
-            {
-                model = "llama-3.3-70b-versatile",
-                messages = messagesList,
-                temperature = 0.7,
-                max_tokens = 1000
-            };
-
-            var jsonContent = JsonSerializer.Serialize(requestPayload);
-
-            // 6. Gửi POST tới endpoint chuẩn của Groq
+            // 6. Lấy danh sách model Groq khả dụng (ưu tiên dùng _cachedWorkingModel nếu đã lưu)
             const string endpoint = "https://api.groq.com/openai/v1/chat/completions";
             var client = _httpClientFactory.CreateClient("GroqApiClient");
             client.Timeout = TimeSpan.FromSeconds(20);
 
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            httpRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
-            httpRequest.Content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
-
-            var response = await client.SendAsync(httpRequest);
-
-            if (response.IsSuccessStatusCode)
+            var candidateModels = new List<string>();
+            string? cachedModel;
+            lock (_modelCacheLock)
             {
-                var responseBody = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(responseBody);
-                if (doc.RootElement.TryGetProperty("choices", out var choices) &&
-                    choices.GetArrayLength() > 0 &&
-                    choices[0].TryGetProperty("message", out var messageObj) &&
-                    messageObj.TryGetProperty("content", out var contentProp))
-                {
-                    var groqText = contentProp.GetString();
-                    if (!string.IsNullOrWhiteSpace(groqText))
-                    {
-                        return groqText.Trim();
-                    }
-                }
+                cachedModel = _cachedWorkingModel;
+            }
+
+            if (!string.IsNullOrWhiteSpace(cachedModel))
+            {
+                candidateModels.Add(cachedModel);
             }
             else
             {
-                var errBody = await response.Content.ReadAsStringAsync();
-                Console.WriteLine($"[Groq Error] {response.StatusCode}: {errBody}");
-                _logger.LogWarning("[AiAssistant] Groq API trả về HTTP {Status}: {Error}. Kích hoạt Fallback FAQ.",
-                    response.StatusCode, errBody);
+                candidateModels.AddRange(await GetAvailableGroqModelsAsync(client, apiKey));
+            }
+
+            bool fetchedFreshModels = string.IsNullOrWhiteSpace(cachedModel);
+
+            for (int i = 0; i < candidateModels.Count; i++)
+            {
+                var modelName = candidateModels[i];
+                try
+                {
+                    var requestPayload = new
+                    {
+                        model = modelName,
+                        messages = messagesList,
+                        temperature = 0.7,
+                        max_tokens = 1000
+                    };
+
+                    var jsonContent = JsonSerializer.Serialize(requestPayload);
+
+                    using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                    httpRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+                    httpRequest.Content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+
+                    var response = await client.SendAsync(httpRequest);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var responseBody = await response.Content.ReadAsStringAsync();
+                        using var doc = JsonDocument.Parse(responseBody);
+                        if (doc.RootElement.TryGetProperty("choices", out var choices) &&
+                            choices.GetArrayLength() > 0 &&
+                            choices[0].TryGetProperty("message", out var messageObj) &&
+                            messageObj.TryGetProperty("content", out var contentProp))
+                        {
+                            var groqText = contentProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(groqText))
+                            {
+                                lock (_modelCacheLock)
+                                {
+                                    _cachedWorkingModel = modelName;
+                                }
+                                return groqText.Trim();
+                            }
+                        }
+                    }
+                    else
+                    {
+                        var errBody = await response.Content.ReadAsStringAsync();
+                        Console.WriteLine($"[Groq Error] Model '{modelName}' | {response.StatusCode}: {errBody}");
+                        _logger.LogWarning("[AiAssistant] Groq model {Model} trả về HTTP {Status}: {Error}",
+                            modelName, response.StatusCode, errBody);
+
+                        // Nếu gặp lỗi model_not_found (hoặc 404), xóa cache và bổ sung danh sách model từ /v1/models để thử tiếp
+                        if (errBody.Contains("model_not_found", StringComparison.OrdinalIgnoreCase)
+                            || response.StatusCode == HttpStatusCode.NotFound)
+                        {
+                            lock (_modelCacheLock)
+                            {
+                                if (string.Equals(_cachedWorkingModel, modelName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    _cachedWorkingModel = null;
+                                }
+                            }
+
+                            if (!fetchedFreshModels)
+                            {
+                                fetchedFreshModels = true;
+                                var freshModels = await GetAvailableGroqModelsAsync(client, apiKey);
+                                foreach (var fm in freshModels)
+                                {
+                                    if (!candidateModels.Contains(fm, StringComparer.OrdinalIgnoreCase))
+                                    {
+                                        candidateModels.Add(fm);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception modelEx)
+                {
+                    Console.WriteLine($"[Groq Error] Exception ({modelName}): {modelEx.Message}");
+                    _logger.LogWarning(modelEx, "[AiAssistant] Ngoại lệ khi gọi Groq model {Model}: {Message}", modelName, modelEx.Message);
+                }
             }
 
             return await GenerateFallbackReplyAsync(trimmedMessage);
@@ -246,6 +319,83 @@ public class AiAssistantService
             Console.WriteLine($"[Groq Error] Exception: {ex.Message}");
             _logger.LogError(ex, "[AiAssistant] Ngoại lệ tổng thể khi gọi Groq API: {Message}. Kích hoạt Fallback FAQ.", ex.Message);
             return await GenerateFallbackReplyAsync(trimmedMessage);
+        }
+    }
+
+    /// <summary>
+    /// Tự động gọi GET https://api.groq.com/openai/v1/models để lấy danh sách model chat đang mở trên tài khoản Groq,
+    /// loại bỏ model âm thanh/kiểm duyệt và sắp xếp theo thứ tự ưu tiên hỗ trợ tiếng Việt tốt nhất.
+    /// </summary>
+    private async Task<List<string>> GetAvailableGroqModelsAsync(HttpClient client, string apiKey)
+    {
+        var fallbackModels = new List<string> { "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it" };
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.groq.com/openai/v1/models");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+
+            var res = await client.SendAsync(req);
+            if (!res.IsSuccessStatusCode)
+            {
+                var err = await res.Content.ReadAsStringAsync();
+                Console.WriteLine($"[Groq Error] GET /v1/models {res.StatusCode}: {err}");
+                return fallbackModels;
+            }
+
+            var json = await res.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("data", out var dataArr) || dataArr.ValueKind != JsonValueKind.Array)
+            {
+                return fallbackModels;
+            }
+
+            var chatModels = new List<string>();
+            foreach (var item in dataArr.EnumerateArray())
+            {
+                if (!item.TryGetProperty("id", out var idProp)) continue;
+                var id = idProp.GetString()?.Trim();
+                if (string.IsNullOrWhiteSpace(id)) continue;
+
+                var lower = id.ToLowerInvariant();
+                // Loại bỏ các model âm thanh (whisper, tts, playai, orpheus) hoặc kiểm duyệt (guard)
+                if (lower.Contains("whisper") || lower.Contains("guard") || lower.Contains("tts") || lower.Contains("playai") || lower.Contains("orpheus"))
+                {
+                    continue;
+                }
+
+                chatModels.Add(id);
+            }
+
+            if (!chatModels.Any())
+            {
+                return fallbackModels;
+            }
+
+            // Sắp xếp ưu tiên theo PreferredModelKeywords
+            var ordered = chatModels
+                .OrderBy(id =>
+                {
+                    var lower = id.ToLowerInvariant();
+                    for (int idx = 0; idx < PreferredModelKeywords.Length; idx++)
+                    {
+                        if (lower.Contains(PreferredModelKeywords[idx]))
+                            return idx;
+                    }
+                    return PreferredModelKeywords.Length;
+                })
+                .ThenBy(id => id, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            _logger.LogInformation("[AiAssistant] Đã nhận diện {Count} model chat khả dụng trên Groq. Ưu tiên: {First}",
+                ordered.Count, ordered.First());
+
+            return ordered;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Groq Error] Exception GET /v1/models: {ex.Message}");
+            return fallbackModels;
         }
     }
 
