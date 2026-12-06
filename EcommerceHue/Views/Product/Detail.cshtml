@@ -28,6 +28,9 @@
     var repliesByParentId = ViewBag.RepliesByParentId as Dictionary<int, List<EcommerceHue.Models.ProductReview>>
         ?? new Dictionary<int, List<EcommerceHue.Models.ProductReview>>();
     bool isAdminUser = User.IsInRole("Admin") || Context.Session.GetString("IsAdmin") == "true";
+    bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+    bool canReview = ViewBag.CanReview is bool cr && cr;
+    string currentUserFullName = ViewBag.CurrentUserFullName as string ?? "";
     int reviewCount = ViewBag.ReviewCount is int rc ? rc : reviewsList.Count;
     double averageRating = ViewBag.AverageRating is double ar ? ar : (reviewCount > 0 ? Math.Round(reviewsList.Average(r => r.Rating), 1) : 0.0);
 
@@ -847,70 +850,104 @@
                     <div class="small text-muted">Dựa trên <strong>@reviewCount</strong> phản hồi thực tế của khách hàng</div>
                 </div>
 
-                <!-- Form gửi đánh giá mới chuẩn Shopee -->
-                <div class="p-4 rounded-4 border bg-light">
-                    <h4 class="h6 fw-bold text-dark mb-3">✍️ Gửi đánh giá của bạn</h4>
-                    <form action="/Product/AddReview" method="post" enctype="multipart/form-data">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="productId" value="@Model.Id" />
-                        <input type="hidden" name="rating" id="reviewRatingInput" value="5" />
+                <!-- Form gửi đánh giá mới chuẩn Shopee (Ràng buộc đã đăng nhập & đã mua sản phẩm) -->
+                @if (canReview)
+                {
+                    <div class="p-4 rounded-4 border bg-light">
+                        <h4 class="h6 fw-bold text-dark mb-3">✍️ Gửi đánh giá của bạn</h4>
+                        <form action="/Product/AddReview" method="post" enctype="multipart/form-data">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@Model.Id" />
+                            <input type="hidden" name="rating" id="reviewRatingInput" value="5" />
 
-                        <!-- Chọn 5 ngôi sao vàng lớn trực quan -->
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold d-block mb-1">Chất lượng sản phẩm <span class="text-danger">*</span></label>
-                            <div class="d-flex align-items-center flex-wrap gap-2">
-                                <div class="hue-star-picker d-inline-flex gap-1" id="hueStarPicker" role="radiogroup" aria-label="Chọn số sao">
-                                    @for (int s = 1; s <= 5; s++)
-                                    {
-                                        <button type="button" class="hue-star-btn active" data-star="@s" aria-label="@s sao">&#9733;</button>
-                                    }
+                            <!-- Chọn 5 ngôi sao vàng lớn trực quan -->
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold d-block mb-1">Chất lượng sản phẩm <span class="text-danger">*</span></label>
+                                <div class="d-flex align-items-center flex-wrap gap-2">
+                                    <div class="hue-star-picker d-inline-flex gap-1" id="hueStarPicker" role="radiogroup" aria-label="Chọn số sao">
+                                        @for (int s = 1; s <= 5; s++)
+                                        {
+                                            <button type="button" class="hue-star-btn active" data-star="@s" aria-label="@s sao">&#9733;</button>
+                                        }
+                                    </div>
+                                    <span id="reviewRatingLabel" class="badge bg-warning text-dark rounded-pill px-2 py-1 fw-semibold small">
+                                        5/5 - Tuyệt vời
+                                    </span>
                                 </div>
-                                <span id="reviewRatingLabel" class="badge bg-warning text-dark rounded-pill px-2 py-1 fw-semibold small">
-                                    5/5 - Tuyệt vời
-                                </span>
                             </div>
-                        </div>
 
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">Họ và tên của bạn <span class="text-danger">*</span></label>
-                            <input type="text" name="userName" class="form-control form-control-sm" required maxlength="100"
-                                   placeholder="VD: Nguyễn Văn An (TP.HCM)" />
-                        </div>
-
-                        <!-- Thẻ gợi ý nhận xét nhanh (Quick Tags) -->
-                        <div class="mb-2">
-                            <div class="small fw-semibold text-dark mb-1">Gợi ý nhận xét nhanh:</div>
-                            <div class="d-flex flex-wrap gap-1">
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Đóng gói cẩn thận')">+ Đóng gói cẩn thận</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Hương vị chuẩn gốc Huế')">+ Hương vị chuẩn gốc Huế</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Hạn sử dụng mới')">+ Hạn sử dụng mới</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Giao hàng nhanh')">+ Giao hàng nhanh</button>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Họ và tên của bạn <span class="text-danger">*</span></label>
+                                <input type="text" name="userName" class="form-control form-control-sm" required maxlength="100"
+                                       value="@currentUserFullName"
+                                       placeholder="VD: Nguyễn Văn An (TP.HCM)" />
                             </div>
-                        </div>
 
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">Nội dung nhận xét <span class="text-danger">*</span></label>
-                            <textarea name="comment" id="reviewCommentInput" rows="3" class="form-control form-control-sm" required maxlength="1000"
-                                      placeholder="Chia sẻ cảm nhận của bạn về hương vị, đóng gói, giao hàng..."></textarea>
-                        </div>
-
-                        <!-- Tải ảnh thực tế từ thiết bị -->
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold d-block mb-1" for="reviewImageFile">📷 Thêm ảnh chụp sản phẩm thực tế</label>
-                            <input type="file" name="reviewImageFile" id="reviewImageFile" accept="image/*"
-                                   class="form-control form-control-sm" onchange="previewReviewImage(this)" />
-                            <div id="reviewImagePreviewWrap" class="mt-2 d-none align-items-center gap-2">
-                                <img id="reviewImagePreviewImg" src="/images/placeholder.jpg" alt="Xem trước ảnh đánh giá"
-                                     class="rounded-3 border object-fit-cover" style="width: 68px; height: 68px;" />
-                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" onclick="clearReviewImagePreview()">✖ Xóa ảnh</button>
+                            <!-- Thẻ gợi ý nhận xét nhanh (Quick Tags) -->
+                            <div class="mb-2">
+                                <div class="small fw-semibold text-dark mb-1">Gợi ý nhận xét nhanh:</div>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Đóng gói cẩn thận')">+ Đóng gói cẩn thận</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Hương vị chuẩn gốc Huế')">+ Hương vị chuẩn gốc Huế</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Hạn sử dụng mới')">+ Hạn sử dụng mới</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill hue-quick-tag" onclick="appendReviewTag('Giao hàng nhanh')">+ Giao hàng nhanh</button>
+                                </div>
                             </div>
-                        </div>
 
-                        <button type="submit" class="btn btn-warning btn-sm fw-bold rounded-pill px-4 text-dark w-100">
-                            🚀 Gửi đánh giá
-                        </button>
-                    </form>
-                </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Nội dung nhận xét <span class="text-danger">*</span></label>
+                                <textarea name="comment" id="reviewCommentInput" rows="3" class="form-control form-control-sm" required maxlength="1000"
+                                          placeholder="Chia sẻ cảm nhận của bạn về hương vị, đóng gói, giao hàng..."></textarea>
+                            </div>
+
+                            <!-- Tải ảnh thực tế từ thiết bị -->
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold d-block mb-1" for="reviewImageFile">📷 Thêm ảnh chụp sản phẩm thực tế</label>
+                                <input type="file" name="reviewImageFile" id="reviewImageFile" accept="image/*"
+                                       class="form-control form-control-sm" onchange="previewReviewImage(this)" />
+                                <div id="reviewImagePreviewWrap" class="mt-2 d-none align-items-center gap-2">
+                                    <img id="reviewImagePreviewImg" src="/images/placeholder.jpg" alt="Xem trước ảnh đánh giá"
+                                         class="rounded-3 border object-fit-cover" style="width: 68px; height: 68px;" />
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" onclick="clearReviewImagePreview()">✖ Xóa ảnh</button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-warning btn-sm fw-bold rounded-pill px-4 text-dark w-100">
+                                🚀 Gửi đánh giá
+                            </button>
+                        </form>
+                    </div>
+                }
+                else if (!isAuthenticated)
+                {
+                    <div class="p-4 rounded-4 border text-center" style="background-color: #FFFBF5; border-color: #f0e2ce !important;">
+                        <div class="fs-2 mb-2">🔒</div>
+                        <p class="small text-dark fw-semibold mb-3">
+                            🔒 Vui lòng đăng nhập và mua sản phẩm này để gửi đánh giá trải nghiệm thực tế.
+                        </p>
+                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/Product/Detail/@Model.Id#reviews-section"
+                           class="btn btn-warning btn-sm fw-bold rounded-pill px-4 text-dark shadow-xs">
+                            🔑 Đăng nhập ngay
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <div class="p-4 rounded-4 border text-center" style="background-color: #FFFBF5; border-color: #f0e2ce !important;">
+                        <div class="fs-2 mb-2">🛍️</div>
+                        <p class="small text-dark fw-semibold mb-3">
+                            🛍️ Chỉ khách hàng đã mua và trải nghiệm sản phẩm này mới có thể viết đánh giá.
+                        </p>
+                        @if (Model.StockQuantity > 0)
+                        {
+                            <button type="button"
+                                    class="btn btn-warning btn-sm fw-bold rounded-pill px-4 text-dark shadow-xs"
+                                    onclick="buyNowDetail(@Model.Id)">
+                                ⚡ Mua ngay để trải nghiệm
+                            </button>
+                        }
+                    </div>
+                }
             </div>
 
             <!-- CỘT PHẢI: THANH LỌC NHANH & DANH SÁCH BÌNH LUẬN (MỚI NHẤT LÊN ĐẦU) -->
@@ -984,46 +1021,59 @@
                                     </div>
                                 }
 
-                                <!-- Nút Trả lời nhỏ gọn -->
+                                <!-- Nút Trả lời nhỏ gọn (chỉ dành cho người dùng đã đăng nhập & Admin) -->
                                 <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between">
-                                    <button type="button"
-                                            class="btn btn-sm btn-link text-decoration-none text-secondary fw-semibold p-0"
-                                            onclick="toggleReplyForm(@rev.Id)">
-                                        💬 Trả lời
-                                    </button>
+                                    @if (isAuthenticated || isAdminUser)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-link text-decoration-none text-secondary fw-semibold p-0"
+                                                onclick="toggleReplyForm(@rev.Id)">
+                                            💬 Trả lời
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/Product/Detail/@Model.Id#reviews-section"
+                                           class="small text-muted text-decoration-none">
+                                            🔒 Đăng nhập để trả lời
+                                        </a>
+                                    }
                                 </div>
 
-                                <!-- Form mini trả lời (ẩn mặc định) -->
-                                <div id="reply-form-@rev.Id" class="d-none mt-2 p-3 rounded-3 border" style="background-color: #F8FAFC;">
-                                    <form action="/Product/ReplyReview" method="post">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="productId" value="@Model.Id" />
-                                        <input type="hidden" name="parentReviewId" value="@rev.Id" />
+                                @if (isAuthenticated || isAdminUser)
+                                {
+                                    <!-- Form mini trả lời (ẩn mặc định) -->
+                                    <div id="reply-form-@rev.Id" class="d-none mt-2 p-3 rounded-3 border" style="background-color: #F8FAFC;">
+                                        <form action="/Product/ReplyReview" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="productId" value="@Model.Id" />
+                                            <input type="hidden" name="parentReviewId" value="@rev.Id" />
 
-                                        <div class="row g-2">
-                                            <div class="col-md-5">
-                                                <input type="text"
-                                                       name="userName"
-                                                       class="form-control form-control-sm"
-                                                       value="@(isAdminUser ? "Đặc Sản Cố Đô (Quản trị viên)" : "")"
-                                                       placeholder="Tên của bạn *"
-                                                       maxlength="100"
-                                                       required />
-                                            </div>
-                                            <div class="col-md-7">
-                                                <div class="input-group input-group-sm">
+                                            <div class="row g-2">
+                                                <div class="col-md-5">
                                                     <input type="text"
-                                                           name="comment"
-                                                           class="form-control"
-                                                           placeholder="Nhập nội dung phản hồi..."
-                                                           maxlength="1000"
+                                                           name="userName"
+                                                           class="form-control form-control-sm"
+                                                           value="@(isAdminUser ? "Đặc Sản Cố Đô (Quản trị viên)" : currentUserFullName)"
+                                                           placeholder="Tên của bạn *"
+                                                           maxlength="100"
                                                            required />
-                                                    <button type="submit" class="btn btn-warning fw-bold text-dark">Gửi</button>
+                                                </div>
+                                                <div class="col-md-7">
+                                                    <div class="input-group input-group-sm">
+                                                        <input type="text"
+                                                               name="comment"
+                                                               class="form-control"
+                                                               placeholder="Nhập nội dung phản hồi..."
+                                                               maxlength="1000"
+                                                               required />
+                                                        <button type="submit" class="btn btn-warning fw-bold text-dark">Gửi</button>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </form>
-                                </div>
+                                        </form>
+                                    </div>
+                                }
 
                                 <!-- Danh sách câu trả lời con (thụt lề vào trong, nền #F8FAFC, cũ -> mới) -->
                                 @if (repliesByParentId.TryGetValue(rev.Id, out var childReplies) && childReplies.Any())

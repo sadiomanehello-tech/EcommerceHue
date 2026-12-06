@@ -64,12 +64,12 @@
                 <div class="collapse navbar-collapse" id="mainNavbarCollapse">
                     <ul class="navbar-nav me-auto gap-lg-1">
                         <li class="nav-item">
-                            <a class="nav-link @(currentController == "Home" && currentAction == "Products" ? "active fw-bold text-warning" : "")"
-                               asp-area="" asp-controller="Home" asp-action="Products">🛍️ Sản phẩm</a>
-                        </li>
-                        <li class="nav-item">
                             <a class="nav-link @(currentController == "Home" && currentAction == "About" ? "active fw-bold text-warning" : "")"
                                asp-area="" asp-controller="Home" asp-action="About">🏛️ Giới thiệu</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(currentController == "Home" && currentAction == "Products" ? "active fw-bold text-warning" : "")"
+                               asp-area="" asp-controller="Home" asp-action="Products">🛍️ Sản phẩm</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(currentController == "Blog" ? "active fw-bold text-warning" : "")"

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using EcommerceHue.Data;
@@ -14,6 +15,43 @@ public class ProductController(
     ILogger<ProductController> logger,
     DatabaseBackupService backupService) : Controller
 {
+    /// <summary>
+    /// Kiểm tra tài khoản hiện tại đã đăng nhập và có ít nhất 1 đơn hàng hợp lệ đã mua sản phẩm này hay chưa.
+    /// </summary>
+    private async Task<bool> HasPurchasedProductAsync(int productId)
+    {
+        if (User.Identity?.IsAuthenticated != true)
+            return false;
+
+        var email = User.FindFirstValue(ClaimTypes.Email)?.Trim();
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (int.TryParse(idStr, out var customerId))
+            {
+                email = await context.Customers
+                    .AsNoTracking()
+                    .Where(c => c.Id == customerId)
+                    .Select(c => c.Email)
+                    .FirstOrDefaultAsync();
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+
+        return await context.Orders
+            .AsNoTracking()
+            .AnyAsync(o =>
+                o.CustomerEmail.ToLower() == normalizedEmail &&
+                (o.Status == OrderStatus.Paid ||
+                 o.Status == OrderStatus.Confirmed ||
+                 o.Status == OrderStatus.Shipping ||
+                 o.Status == OrderStatus.Delivered) &&
+                o.OrderDetails.Any(od => od.ProductId == productId));
+    }
     // =========================================================================
     // ACTION: Chi tiết sản phẩm – GET /Product/Detail/{id} hoặc GET /Product/{id}
     // =========================================================================
@@ -64,6 +102,8 @@ public class ProductController(
         ViewBag.RepliesByParentId = repliesByParentId;
         ViewBag.ReviewCount = reviewCount;
         ViewBag.AverageRating = averageRating;
+        ViewBag.CanReview = await HasPurchasedProductAsync(id);
+        ViewBag.CurrentUserFullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "";
 
         // 3. Lấy danh sách sản phẩm liên quan cùng danh mục để hiển thị ở cuối trang
         var relatedProducts = await context.Products
@@ -98,6 +138,12 @@ public class ProductController(
     {
         if (productId <= 0)
             return RedirectToAction("Index", "Home");
+
+        if (!await HasPurchasedProductAsync(productId))
+        {
+            TempData["ReviewError"] = "Chỉ khách hàng đã đăng nhập và từng mua sản phẩm này mới có thể gửi đánh giá.";
+            return Redirect($"/Product/Detail/{productId}#reviews-section");
+        }
 
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(comment))
         {
@@ -165,8 +211,14 @@ public class ProductController(
             return RedirectToAction("Index", "Home");
 
         bool isAdmin = User.IsInRole("Admin") || HttpContext.Session.GetString("IsAdmin") == "true";
+        if (User.Identity?.IsAuthenticated != true && !isAdmin)
+        {
+            TempData["ReviewError"] = "Vui lòng đăng nhập để gửi phản hồi bình luận.";
+            return Redirect($"/Product/Detail/{productId}#reviews-section");
+        }
+
         var resolvedName = string.IsNullOrWhiteSpace(userName)
-            ? (isAdmin ? "Đặc Sản Cố Đô (Quản trị viên)" : string.Empty)
+            ? (isAdmin ? "Đặc Sản Cố Đô (Quản trị viên)" : (User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? string.Empty))
             : userName.Trim();
 
         if (string.IsNullOrWhiteSpace(resolvedName) || string.IsNullOrWhiteSpace(comment))
