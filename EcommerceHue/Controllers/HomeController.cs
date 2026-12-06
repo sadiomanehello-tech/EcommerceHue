@@ -248,31 +248,32 @@ public class HomeController(
             c.Name.Contains("Quà", StringComparison.OrdinalIgnoreCase) ||
             c.Name.Contains("Combo", StringComparison.OrdinalIgnoreCase));
 
-        var giftProductsQuery = context.Products
+        var allGiftCandidates = await context.Products
             .AsNoTracking()
             .Include(p => p.Category)
-            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
+            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive))
+            .ToListAsync();
 
         List<Product> giftProducts = [];
         if (giftCategory != null)
         {
-            giftProducts = await giftProductsQuery
+            giftProducts = allGiftCandidates
                 .Where(p => p.CategoryId == giftCategory.Id)
                 .OrderByDescending(p => p.StockQuantity > 0)
                 .ThenByDescending(p => p.Price)
                 .Take(3)
-                .ToListAsync();
+                .ToList();
         }
 
         if (giftProducts.Count < 3)
         {
-            var existingIds = giftProducts.Select(g => g.Id).ToList();
-            var extraGifts = await giftProductsQuery
+            var existingIds = giftProducts.Select(g => g.Id).ToHashSet();
+            var extraGifts = allGiftCandidates
                 .Where(p => !existingIds.Contains(p.Id))
                 .OrderByDescending(p => p.StockQuantity > 0)
                 .ThenByDescending(p => p.Price)
                 .Take(3 - giftProducts.Count)
-                .ToListAsync();
+                .ToList();
             giftProducts.AddRange(extraGifts);
         }
 
