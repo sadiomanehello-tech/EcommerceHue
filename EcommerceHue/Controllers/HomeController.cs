@@ -243,10 +243,13 @@ public class HomeController(
 
         ViewBag.TotalProducts = totalAllCount;
 
-        // 5. Lấy 3 sản phẩm Bộ sưu tập Quà biếu Xứ Huế (ưu tiên danh mục Quà biếu / Combo)
+        // 5. Lấy sản phẩm Bộ sưu tập Quà biếu Xứ Huế (tìm chính xác danh mục 'Combo Quà Biếu')
         var giftCategory = categories.FirstOrDefault(c =>
-            c.Name.Contains("Quà", StringComparison.OrdinalIgnoreCase) ||
-            c.Name.Contains("Combo", StringComparison.OrdinalIgnoreCase));
+                c.Name.Contains("Combo Quà Biếu", StringComparison.OrdinalIgnoreCase))
+            ?? categories.FirstOrDefault(c =>
+                c.Name.Contains("Combo", StringComparison.OrdinalIgnoreCase))
+            ?? categories.FirstOrDefault(c =>
+                c.Name.Contains("Quà biếu", StringComparison.OrdinalIgnoreCase));
 
         var allGiftCandidates = await context.Products
             .AsNoTracking()
@@ -265,16 +268,13 @@ public class HomeController(
                 .ToList();
         }
 
-        if (giftProducts.Count < 3)
+        if (!giftProducts.Any())
         {
-            var existingIds = giftProducts.Select(g => g.Id).ToHashSet();
-            var extraGifts = allGiftCandidates
-                .Where(p => !existingIds.Contains(p.Id))
+            giftProducts = allGiftCandidates
                 .OrderByDescending(p => p.StockQuantity > 0)
                 .ThenByDescending(p => p.Price)
-                .Take(3 - giftProducts.Count)
+                .Take(3)
                 .ToList();
-            giftProducts.AddRange(extraGifts);
         }
 
         foreach (var gp in giftProducts)
