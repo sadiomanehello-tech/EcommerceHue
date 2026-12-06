@@ -94,50 +94,53 @@
                         @if (hasText)
                         {
                             <div class="container hue-slide-content py-3 text-white text-center d-flex flex-column justify-content-center align-items-center">
-                                @if (!string.IsNullOrWhiteSpace(b.BadgeText))
-                                {
-                                    <span class="badge bg-warning text-dark fs-6 mb-2 px-3 py-1 rounded-pill shadow-xs fw-semibold">
-                                        @b.BadgeText
-                                    </span>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(b.Title))
-                                {
-                                    <h1 class="display-5 fw-bold mb-2 text-shadow" style="text-shadow: 0 2px 10px rgba(0,0,0,0.6);">
-                                        @b.Title
-                                    </h1>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(b.Subtitle))
-                                {
-                                    <p class="lead mb-3 text-white opacity-95 mx-auto" style="max-width: 680px; font-size: 1.1rem; text-shadow: 0 1px 5px rgba(0,0,0,0.5);">
-                                        @b.Subtitle
-                                    </p>
-                                }
+                                <div class="d-flex flex-column align-items-center text-center"
+                                     style="background: rgba(30, 15, 5, 0.52); backdrop-filter: blur(3px); padding: 20px 28px; border-radius: 16px; max-width: 760px;">
+                                    @if (!string.IsNullOrWhiteSpace(b.BadgeText))
+                                    {
+                                        <span class="badge bg-warning text-dark fs-6 mb-2 px-3 py-1 rounded-pill shadow-xs fw-semibold">
+                                            @b.BadgeText
+                                        </span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(b.Title))
+                                    {
+                                        <h1 class="display-5 fw-bold mb-2 text-shadow" style="text-shadow: 0 2px 10px rgba(0,0,0,0.6);">
+                                            @b.Title
+                                        </h1>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(b.Subtitle))
+                                    {
+                                        <p class="lead mb-3 text-white opacity-95 mx-auto" style="max-width: 680px; font-size: 1.1rem; text-shadow: 0 1px 5px rgba(0,0,0,0.5);">
+                                            @b.Subtitle
+                                        </p>
+                                    }
 
-                                @if (hasCoupon)
-                                {
-                                    <div class="mb-2">
-                                        <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@couponCode')" title="Bấm để sao chép mã ưu đãi">
-                                            @couponButtonText
-                                        </button>
-                                    </div>
-                                }
-                                else if (!string.IsNullOrWhiteSpace(b.ButtonText))
-                                {
-                                    <div class="mb-2">
-                                        @if (b.ActionType == "OPEN_AI_CHAT")
-                                        {
-                                            <button type="button" class="btn btn-light text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="openAiChatWithPrompt('@b.ActionValue')">
-                                                @b.ButtonText
+                                    @if (hasCoupon)
+                                    {
+                                        <div class="mb-0">
+                                            <button type="button" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="copyBannerCoupon('@couponCode')" title="Bấm để sao chép mã ưu đãi">
+                                                @couponButtonText
                                             </button>
-                                        }
-                                        else
-                                        {
-                                            <a href="#san-pham" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow">
-                                                @b.ButtonText
-                                            </a>
-                                        }
-                                    </div>
-                                }
+                                        </div>
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(b.ButtonText))
+                                    {
+                                        <div class="mb-0">
+                                            @if (b.ActionType == "OPEN_AI_CHAT")
+                                            {
+                                                <button type="button" class="btn btn-light text-dark fw-bold px-4 py-2 rounded-pill shadow" onclick="openAiChatWithPrompt('@b.ActionValue')">
+                                                    @b.ButtonText
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <a href="#san-pham" class="btn btn-warning text-dark fw-bold px-4 py-2 rounded-pill shadow">
+                                                    @b.ButtonText
+                                                </a>
+                                            }
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         }
                         else
@@ -244,13 +247,70 @@
 </div>
 
 <!-- ============================================================
-     BỐ CỤC CHÍNH: SIDEBAR DANH MỤC (TRÁI) + LƯỚI SẢN PHẨM (PHẢI)
+     TẦNG 2: DẢI 4 CAM KẾT VÀNG ĐẶC SẢN CỐ ĐÔ
      ============================================================ -->
+<section class="mb-4" aria-label="4 Cam kết vàng Đặc sản Cố Đô">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+        <div class="col">
+            <div class="card h-100 rounded-4 bg-white shadow-xs p-3" style="border: 1px solid #fde68a;">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="fs-2 flex-shrink-0">🏮</span>
+                    <div>
+                        <div class="fw-bold text-dark small">100% Chuẩn gốc làng nghề</div>
+                        <div class="text-muted" style="font-size: 0.78rem;">Tuyển chọn trực tiếp tại Huế</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 rounded-4 bg-white shadow-xs p-3" style="border: 1px solid #fde68a;">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="fs-2 flex-shrink-0">📦</span>
+                    <div>
+                        <div class="fw-bold text-dark small">Đóng gói hút chân không</div>
+                        <div class="text-muted" style="font-size: 0.78rem;">Sạch đẹp, chuẩn quy cách đi máy bay</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 rounded-4 bg-white shadow-xs p-3" style="border: 1px solid #fde68a;">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="fs-2 flex-shrink-0">📅</span>
+                    <div>
+                        <div class="fw-bold text-dark small">Hạn sử dụng luôn mới</div>
+                        <div class="text-muted" style="font-size: 0.78rem;">Kiểm soát lô hàng mỗi ngày</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card h-100 rounded-4 bg-white shadow-xs p-3" style="border: 1px solid #fde68a;">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="fs-2 flex-shrink-0">🚚</span>
+                    <div>
+                        <div class="fw-bold text-dark small">Giao nhanh toàn quốc</div>
+                        <div class="text-muted" style="font-size: 0.78rem;">Nhận hàng kiểm tra, hỗ trợ đổi trả</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     TẦNG 3: BỐ CỤC 2 CỘT (DANH MỤC + TƯ VẤN QUÀ BIẾU | 6 SẢN PHẨM NỔI BẬT)
+     ============================================================ -->
+@{
+    bool isDefaultLanding = !Model.SelectedCategoryId.HasValue && string.IsNullOrWhiteSpace(Model.SearchString);
+    var displayedProducts = isDefaultLanding ? Model.Products.Take(6).ToList() : Model.Products.ToList();
+}
 <div class="row g-4" id="san-pham">
 
-    <!-- CỘT 1: SIDEBAR DANH MỤC ĐẶC SẢN (Bootstrap List Group) -->
+    <!-- CỘT 1: SIDEBAR DANH MỤC ĐẶC SẢN & THẺ TƯ VẤN QUÀ BIẾU -->
     <aside class="col-lg-3 col-md-4">
-        <div class="hue-sidebar-card card rounded-4 shadow-sm border-0 sticky-top" style="top: 20px; z-index: 5;">
+        <div class="d-flex flex-column gap-4 sticky-top" style="top: 88px; z-index: 5;">
+            <div class="hue-sidebar-card card rounded-4 shadow-sm border-0">
             
             <!-- Header Sidebar -->
             <div class="card-header hue-sidebar-header py-3 rounded-top-4 border-0 d-flex align-items-center justify-content-between">
@@ -317,6 +377,29 @@
                     </a>
                 </div>
             }
+            </div>
+
+            <!-- THẺ TƯ VẤN QUÀ BIẾU CỐ ĐÔ (Cân xứng chiều cao cột trái) -->
+            <div class="card rounded-4 border shadow-sm p-3" style="background-color: #FFFBF5; border-color: #f0e2ce !important;">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="fs-4">🎁</span>
+                    <h6 class="fw-bold text-dark mb-0">Tư Vấn Quà Biếu Cố Đô</h6>
+                </div>
+                <p class="small text-muted mb-3">
+                    Cần phối set quà đặc sản Huế biếu sếp, đối tác hay gửi đi xa? Liên hệ ngay để được tư vấn tận tâm.
+                </p>
+                <div class="d-grid gap-2">
+                    <a href="https://zalo.me/0912738062" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-sm fw-bold text-white rounded-pill" style="background-color: #0068FF;">
+                        💬 Zalo 0912.738.062
+                    </a>
+                    <button type="button"
+                            class="btn btn-sm btn-warning fw-bold text-dark rounded-pill"
+                            onclick="openAiChatWithPrompt('Tư vấn giúp tôi chọn set quà biếu đặc sản Huế sang trọng và dễ bảo quản')">
+                        🤖 Mở Trợ lý Ảo AI
+                    </button>
+                </div>
+            </div>
         </div>
     </aside>
 
@@ -328,7 +411,7 @@
             <div>
                 <h2 class="h4 fw-bold mb-1 text-dark">
                     <span class="border-start border-warning border-4 ps-2">
-                        @(Model.SelectedCategoryName ?? "Tất cả đặc sản Huế")
+                        @(isDefaultLanding ? "🔥 ĐẶC SẢN CỐ ĐÔ NỔI BẬT" : (Model.SelectedCategoryName ?? "Tất cả đặc sản Huế"))
                     </span>
                 </h2>
                 @if (!string.IsNullOrWhiteSpace(Model.SearchString))
@@ -340,11 +423,18 @@
             </div>
 
             <div class="text-muted small">
-                Tìm thấy <strong class="text-dark">@Model.Products.Count()</strong> sản phẩm
+                @if (isDefaultLanding)
+                {
+                    <span>Hiển thị <strong class="text-dark">@displayedProducts.Count</strong> / @ViewBag.TotalProducts đặc sản</span>
+                }
+                else
+                {
+                    <span>Tìm thấy <strong class="text-dark">@displayedProducts.Count</strong> sản phẩm</span>
+                }
             </div>
         </div>
 
-        @if (!Model.Products.Any())
+        @if (!displayedProducts.Any())
         {
             <!-- Trạng thái không tìm thấy sản phẩm -->
             <div class="text-center py-5 bg-white rounded-4 border p-4 shadow-sm">
@@ -362,7 +452,7 @@
         {
             <!-- Lưới danh sách sản phẩm -->
             <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-4">
-                @foreach (var product in Model.Products)
+                @foreach (var product in displayedProducts)
                 {
                     @* Trạng thái tồn kho *@
                     var stockClass = product.StockQuantity > 20 ? "success"
@@ -506,9 +596,151 @@
                     </div>
                 }
             </div>
+
+            @if (isDefaultLanding)
+            {
+                <div class="text-center mt-4 pt-2">
+                    <a asp-controller="Home" asp-action="Products"
+                       class="btn btn-warning btn-lg fw-bold rounded-pill px-5 text-dark shadow-sm hue-btn-explore">
+                        🛍️ Khám phá toàn bộ @ViewBag.TotalProducts đặc sản Huế &rarr;
+                    </a>
+                </div>
+            }
         }
     </main>
 </div>
+
+<!-- ============================================================
+     TẦNG 4: BỘ SƯU TẬP QUÀ BIẾU XỨ HUẾ (CHIỀU NGANG TOÀN TRANG)
+     ============================================================ -->
+@if (Model.GiftProducts.Any())
+{
+    <section class="rounded-4 p-4 p-md-5 mt-5 border shadow-xs" style="background-color: #FFFBF5; border-color: #f0e2ce !important;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <div>
+                <h2 class="h4 fw-bold text-dark mb-1">
+                    <span class="border-start border-warning border-4 ps-2">🎁 Bộ Sưu Tập Quà Biếu Xứ Huế</span>
+                </h2>
+                <p class="small text-muted mb-0">
+                    Những hộp quà đặc sản sang trọng, chuẩn vị Cố Đô dành tặng gia đình, đối tác và bạn bè phương xa.
+                </p>
+            </div>
+            <a asp-controller="Home" asp-action="Products" asp-route-categoryId="@Model.GiftCategoryId"
+               class="btn btn-sm btn-outline-warning text-dark fw-bold rounded-pill px-3">
+                Xem tất cả quà biếu &rarr;
+            </a>
+        </div>
+
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            @foreach (var gift in Model.GiftProducts)
+            {
+                var hasGiftDiscount = gift.OriginalPrice.HasValue && gift.OriginalPrice.Value > gift.Price;
+                <div class="col">
+                    <div class="hue-product-card card h-100 rounded-4 overflow-hidden shadow-sm border-0">
+                        <div class="hue-product-img-wrap position-relative">
+                            <a asp-controller="Product" asp-action="Detail" asp-route-id="@gift.Id" class="d-block h-100">
+                                <img src="@(gift.ImageUrl ?? "/images/placeholder.jpg")"
+                                     alt="@gift.Name"
+                                     class="hue-product-img w-100"
+                                     onerror="this.src='/images/placeholder.jpg'" />
+                            </a>
+                            <span class="position-absolute top-0 start-0 m-2 badge bg-warning text-dark rounded-pill px-2 py-1 small fw-bold shadow-xs">
+                                🎁 Quà biếu Cố Đô
+                            </span>
+                        </div>
+                        <div class="card-body d-flex flex-column p-3">
+                            <div class="small text-muted mb-1">@gift.Category?.Name</div>
+                            <h3 class="h6 fw-bold mb-2 hue-product-name">
+                                <a asp-controller="Product" asp-action="Detail" asp-route-id="@gift.Id" class="text-decoration-none text-dark">
+                                    @gift.Name
+                                </a>
+                            </h3>
+                            <div class="mb-3">
+                                <span class="fw-bold text-danger fs-5">@gift.Price.ToString("N0") ₫</span>
+                                @if (hasGiftDiscount)
+                                {
+                                    <span class="text-muted text-decoration-line-through small ms-2">@gift.OriginalPrice!.Value.ToString("N0") ₫</span>
+                                }
+                            </div>
+                            <div class="mt-auto d-flex gap-2">
+                                <button type="button"
+                                        data-product-id="@gift.Id"
+                                        data-product-name="@gift.Name"
+                                        class="btn btn-warning btn-sm flex-grow-1 fw-semibold rounded-pill hue-btn-cart"
+                                        onclick="addToCart(this)">
+                                    <span class="btn-text">🛒 Thêm vào giỏ</span>
+                                    <span class="btn-spinner spinner-border spinner-border-sm d-none" role="status"></span>
+                                </button>
+                                <a asp-controller="Product" asp-action="Detail" asp-route-id="@gift.Id"
+                                   class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold">
+                                    Chi tiết
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+<!-- ============================================================
+     TẦNG 5: CẨM NANG ẨM THỰC & VĂN HÓA CỐ ĐÔ (3 BÀI VIẾT BLOG)
+     ============================================================ -->
+@if (Model.LatestBlogs.Any())
+{
+    <section class="mt-5 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-2 border-bottom">
+            <div>
+                <h2 class="h4 fw-bold text-dark mb-1">
+                    <span class="border-start border-warning border-4 ps-2">📰 Cẩm Nang Ẩm Thực &amp; Văn Hóa Cố Đô</span>
+                </h2>
+                <p class="small text-muted mb-0">
+                    Bí quyết chọn đặc sản chuẩn vị, nghệ thuật thưởng trà cung đình và câu chuyện làng nghề xứ Huế.
+                </p>
+            </div>
+            <a asp-controller="Blog" asp-action="Index"
+               class="btn btn-sm btn-outline-dark fw-bold rounded-pill px-3">
+                Xem tất cả bài viết &rarr;
+            </a>
+        </div>
+
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            @foreach (var blog in Model.LatestBlogs)
+            {
+                <div class="col">
+                    <article class="card h-100 rounded-4 overflow-hidden shadow-sm border-0 hue-product-card">
+                        <div class="hue-product-img-wrap position-relative">
+                            <a asp-controller="Blog" asp-action="Detail" asp-route-id="@blog.Slug" class="d-block h-100">
+                                <img src="@(string.IsNullOrWhiteSpace(blog.CoverImageUrl) ? "/images/placeholder.jpg" : blog.CoverImageUrl)"
+                                     alt="@blog.Title"
+                                     class="hue-product-img w-100"
+                                     onerror="this.src='/images/placeholder.jpg'" />
+                            </a>
+                            <span class="position-absolute top-0 start-0 m-2 badge bg-warning text-dark rounded-pill px-2 py-1 small fw-semibold shadow-xs">
+                                @blog.Category
+                            </span>
+                        </div>
+                        <div class="card-body d-flex flex-column p-3">
+                            <h3 class="h6 fw-bold mb-2 hue-product-name">
+                                <a asp-controller="Blog" asp-action="Detail" asp-route-id="@blog.Slug" class="text-decoration-none text-dark">
+                                    @blog.Title
+                                </a>
+                            </h3>
+                            <p class="small text-muted mb-3 hue-product-desc">@blog.Summary</p>
+                            <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                                <span class="text-muted">📅 @blog.CreatedAt.AddHours(7).ToString("dd/MM/yyyy")</span>
+                                <a asp-controller="Blog" asp-action="Detail" asp-route-id="@blog.Slug" class="fw-bold text-danger text-decoration-none">
+                                    Đọc tiếp &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    </section>
+}
 
 <!-- ============================================================
      STYLES RIÊNG CHO TRANG CHỦ

@@ -37,4 +37,13 @@ public sealed class HomeIndexViewModel
 
     /// <summary>Tổng số lượng sản phẩm toàn bộ hệ thống</summary>
     public int TotalAllProductsCount { get; set; }
+
+    /// <summary>3 sản phẩm thuộc Bộ sưu tập Quà biếu / Combo cao cấp</summary>
+    public IEnumerable<Product> GiftProducts { get; set; } = [];
+
+    /// <summary>Id danh mục Quà biếu (nếu có) để dẫn link Xem tất cả quà biếu</summary>
+    public int? GiftCategoryId { get; set; }
+
+    /// <summary>3 bài viết Blog mới nhất / nổi bật nhất từ bảng BlogPosts</summary>
+    public IEnumerable<BlogPost> LatestBlogs { get; set; } = [];
 }

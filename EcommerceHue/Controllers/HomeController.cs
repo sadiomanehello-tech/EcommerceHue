@@ -241,6 +241,58 @@ public class HomeController(
             ? categories.FirstOrDefault(c => c.Id == categoryId.Value)?.Name
             : null;
 
+        ViewBag.TotalProducts = totalAllCount;
+
+        // 5. Lấy 3 sản phẩm Bộ sưu tập Quà biếu Xứ Huế (ưu tiên danh mục Quà biếu / Combo)
+        var giftCategory = categories.FirstOrDefault(c =>
+            c.Name.Contains("Quà", StringComparison.OrdinalIgnoreCase) ||
+            c.Name.Contains("Combo", StringComparison.OrdinalIgnoreCase));
+
+        var giftProductsQuery = context.Products
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.IsAvailable && (p.Category == null || p.Category.IsActive));
+
+        List<Product> giftProducts = [];
+        if (giftCategory != null)
+        {
+            giftProducts = await giftProductsQuery
+                .Where(p => p.CategoryId == giftCategory.Id)
+                .OrderByDescending(p => p.StockQuantity > 0)
+                .ThenByDescending(p => p.Price)
+                .Take(3)
+                .ToListAsync();
+        }
+
+        if (giftProducts.Count < 3)
+        {
+            var existingIds = giftProducts.Select(g => g.Id).ToList();
+            var extraGifts = await giftProductsQuery
+                .Where(p => !existingIds.Contains(p.Id))
+                .OrderByDescending(p => p.StockQuantity > 0)
+                .ThenByDescending(p => p.Price)
+                .Take(3 - giftProducts.Count)
+                .ToListAsync();
+            giftProducts.AddRange(extraGifts);
+        }
+
+        foreach (var gp in giftProducts)
+        {
+            if (!gp.OriginalPrice.HasValue && gp.Id % 2 != 0)
+            {
+                gp.OriginalPrice = Math.Round((gp.Price * 1.25m) / 1000m) * 1000m;
+            }
+        }
+
+        // 6. Lấy 3 bài viết Blog đang xuất bản (IsPublished == true) nổi bật/mới nhất từ bảng BlogPosts
+        var latestBlogs = await context.BlogPosts
+            .AsNoTracking()
+            .Where(b => b.IsPublished)
+            .OrderByDescending(b => b.IsFeatured)
+            .ThenByDescending(b => b.CreatedAt)
+            .Take(3)
+            .ToListAsync();
+
         var viewModel = new HomeIndexViewModel
         {
             Banners                = banners,
@@ -253,7 +305,10 @@ public class HomeController(
             SearchString           = searchString?.Trim(),
             SelectedCategoryId     = categoryId,
             SelectedCategoryName   = selectedCategoryName,
-            TotalAllProductsCount  = totalAllCount
+            TotalAllProductsCount  = totalAllCount,
+            GiftProducts           = giftProducts,
+            GiftCategoryId         = giftCategory?.Id,
+            LatestBlogs            = latestBlogs
         };
 
         return View(viewModel);
