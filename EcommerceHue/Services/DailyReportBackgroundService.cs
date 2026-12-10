@@ -23,6 +23,9 @@ public class DailyReportBackgroundService : BackgroundService
     // Lưu vết ngày báo cáo gần nhất đã gửi thành công để tránh gửi lặp lại trong khung giờ 21:00 - 21:30
     private static DateTime? _lastReportDate;
 
+    // Lưu vết ngày gần nhất đã quét tự động sản phẩm cận hạn sử dụng (<= 15 ngày)
+    private static DateOnly? _lastExpiryScanDate;
+
     public DailyReportBackgroundService(
         IServiceScopeFactory scopeFactory,
         ILogger<DailyReportBackgroundService> logger)
@@ -41,8 +44,16 @@ public class DailyReportBackgroundService : BackgroundService
             {
                 // Quy đổi sang múi giờ Việt Nam (UTC+7)
                 var nowVn = DateTime.UtcNow.AddHours(7);
+                var todayVn = DateOnly.FromDateTime(nowVn);
 
-                // Kiểm tra điều kiện: Khung giờ 21:00 đến 21:30 và chưa gửi báo cáo cho ngày hôm nay
+                // 1. Tự động quét & cảnh báo đặc sản cận hạn sử dụng (<= 15 ngày) mỗi ngày 1 lần
+                if (!_lastExpiryScanDate.HasValue || _lastExpiryScanDate.Value != todayVn)
+                {
+                    await CheckAndSendDailyExpiryAlertAsync(nowVn);
+                    _lastExpiryScanDate = todayVn;
+                }
+
+                // 2. Kiểm tra điều kiện: Khung giờ 21:00 đến 21:30 và chưa gửi báo cáo cho ngày hôm nay
                 if (nowVn.Hour == 21 && nowVn.Minute <= 30)
                 {
                     if (!_lastReportDate.HasValue || _lastReportDate.Value.Date != nowVn.Date)
@@ -70,6 +81,40 @@ public class DailyReportBackgroundService : BackgroundService
         }
 
         _logger.LogInformation("[DailyReportBackgroundService] Tiến trình báo cáo doanh thu ngầm đã dừng.");
+    }
+
+    /// <summary>
+    /// Quét toàn bộ sản phẩm đang kinh doanh có hạn sử dụng <= 15 ngày và gửi cảnh báo qua Telegram Admin mỗi ngày 1 lần.
+    /// </summary>
+    private async Task CheckAndSendDailyExpiryAlertAsync(DateTime vnNow)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<EcommerceContext>();
+            var telegramService = scope.ServiceProvider.GetRequiredService<TelegramService>();
+
+            var thresholdDate = DateOnly.FromDateTime(vnNow.AddDays(15));
+            var allActiveProducts = await context.Products
+                .AsNoTracking()
+                .Where(p => p.IsAvailable && p.StockQuantity > 0)
+                .ToListAsync();
+
+            var expiringProducts = allActiveProducts
+                .Where(p => p.ExpiryDate <= thresholdDate)
+                .OrderBy(p => p.ExpiryDate)
+                .ToList();
+
+            if (expiringProducts.Any())
+            {
+                _logger.LogInformation("[DailyReportBackgroundService] Phát hiện {Count} sản phẩm cận hạn sử dụng (<= 15 ngày). Đang gửi cảnh báo Telegram...", expiringProducts.Count);
+                await telegramService.SendExpiryAlertAsync(expiringProducts);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[DailyReportBackgroundService] Bỏ qua lỗi quét cảnh báo cận date hàng ngày: {Message}", ex.Message);
+        }
     }
 
     /// <summary>

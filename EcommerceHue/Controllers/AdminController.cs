@@ -43,6 +43,31 @@ namespace EcommerceHue.Controllers
         private static DateTime? _lastExpiryAlertTime;
 
         /// <summary>
+        /// Kiểm tra tức thì tồn kho thấp (<= 10) và cận hạn sử dụng (<= 15 ngày) để gửi cảnh báo Telegram Admin ngay lập tức.
+        /// </summary>
+        private async Task CheckAndSendProductAlertsAsync(Product product, bool checkLowStock, bool checkExpiry)
+        {
+            try
+            {
+                var nowVn = DateTime.UtcNow.AddHours(7);
+                if (checkLowStock && product.IsAvailable && product.StockQuantity <= 10)
+                {
+                    await _telegramService.SendLowStockAlertAsync(product);
+                }
+
+                if (checkExpiry && product.IsAvailable && product.StockQuantity > 0 && product.ExpiryDate <= DateOnly.FromDateTime(nowVn.AddDays(15)))
+                {
+                    _lastExpiryAlertTime = nowVn;
+                    await _telegramService.SendExpiryAlertAsync(new List<Product> { product });
+                }
+            }
+            catch (Exception alertEx)
+            {
+                _logger.LogWarning(alertEx, "[Admin-ProductAlert] Bỏ qua lỗi gửi cảnh báo Telegram cho sản phẩm #{Id}: {Message}", product.Id, alertEx.Message);
+            }
+        }
+
+        /// <summary>
         /// Kiểm tra phân quyền Admin: Cho phép nếu có Role Admin hoặc cờ Session IsAdmin
         /// </summary>
         private bool IsAdminAuthorized()
@@ -729,6 +754,8 @@ namespace EcommerceHue.Controllers
                 await _context.SaveChangesAsync();
                 await _backupService.UploadDatabaseAsync();
 
+                await CheckAndSendProductAlertsAsync(product, checkLowStock: true, checkExpiry: false);
+
                 _logger.LogInformation("[Admin-Restock] Đã cập nhật tồn kho cho {Name}: {Old} -> {New}", product.Name, product.StockQuantity - quantity, product.StockQuantity);
 
                 return Json(new
@@ -1147,6 +1174,8 @@ namespace EcommerceHue.Controllers
                 await _context.SaveChangesAsync();
                 await _backupService.UploadDatabaseAsync();
 
+                await CheckAndSendProductAlertsAsync(product, checkLowStock: true, checkExpiry: true);
+
                 TempData["AdminSuccess"] = $"🎉 Đã thêm mới thành công sản phẩm '{product.Name}'!";
                 return RedirectToAction(nameof(Products));
             }
@@ -1275,6 +1304,8 @@ namespace EcommerceHue.Controllers
 
                 await _context.SaveChangesAsync();
                 await _backupService.UploadDatabaseAsync();
+
+                await CheckAndSendProductAlertsAsync(product, checkLowStock: true, checkExpiry: true);
 
                 _logger.LogInformation("[Admin-EditProduct] Đã cập nhật sản phẩm #{Id} ({Name}) thành công.", product.Id, product.Name);
 

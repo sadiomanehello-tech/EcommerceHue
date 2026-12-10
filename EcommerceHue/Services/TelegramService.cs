@@ -358,7 +358,7 @@ public class TelegramService
     }
 
     /// <summary>
-    /// Gửi cảnh báo khẩn cấp khi số lượng tồn kho của một sản phẩm xuống dưới mức an toàn (5)
+    /// Gửi cảnh báo khẩn cấp khi số lượng tồn kho của một sản phẩm xuống mức cảnh báo (<= 10)
     /// </summary>
     public async Task SendLowStockAlertAsync(Product product)
     {
@@ -370,7 +370,7 @@ public class TelegramService
             sb.AppendLine("⚠️ <b>CẢNH BÁO TỒN KHO THẤP</b>");
             sb.AppendLine("━━━━━━━━━━━━━━━━━━━━━━━━━");
             sb.AppendLine($"📦 Sản phẩm: <b>{WebUtility.HtmlEncode(product.Name)}</b>");
-            sb.AppendLine($"📉 Số lượng còn lại: <b>{product.StockQuantity}</b> sản phẩm (Dưới mức an toàn 5).");
+            sb.AppendLine($"📉 Số lượng còn lại: <b>{product.StockQuantity}</b> sản phẩm (Dưới mức an toàn (≤ 10 sản phẩm)).");
             sb.AppendLine("👉 <a href=\"https://ecommercehue.onrender.com/Admin/Products\">Bấm vào đây để nhập thêm hàng ngay</a>");
 
             await SendRawMessageAsync(sb.ToString());

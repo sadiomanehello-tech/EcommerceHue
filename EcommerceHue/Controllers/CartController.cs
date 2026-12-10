@@ -997,8 +997,8 @@ public class CartController(
                     "[Kho hàng - Chiều giảm] Trừ {Quantity} sản phẩm '{ProductName}' (ID: {ProductId}). Tồn kho còn lại: {NewStock}",
                     item.Quantity, product.Name, product.Id, product.StockQuantity);
 
-                // Cảnh báo tồn kho thấp nếu số lượng còn lại < 5 (Dưới mức an toàn)
-                if (product.StockQuantity < 5)
+                // Cảnh báo tồn kho thấp nếu số lượng còn lại <= 10 (Khớp nhãn Sắp hết hàng)
+                if (product.IsAvailable && product.StockQuantity <= 10)
                 {
                     await _telegramService.SendLowStockAlertAsync(product);
                 }
